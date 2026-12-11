@@ -1,0 +1,10 @@
+# Standing deviations
+
+Scope-wide suppressions require review under EN-00.5 and count against the
+per-language ceiling under EN-00.6.
+
+| Check | Scope | Rationale | Risk and mitigation | Approval | Review by |
+|---|---|---|---|---|---|
+| readability-magic-numbers | tests/ | EN-04.7, the exemption CXX-02.8 names explicitly. A literal size, offset or count in a test is the case under test, not a value shared with production code; hoisting it to a named constant moves the expected value away from the assertion that reads it. `CXX-13.2` keeps the tests under `tests/`, so one overlay there covers every module's tests. | A wrong expected value can agree with a defect in the implementation. Assertions compare behavior with the literal; review checks the expected value against the requirement or protocol, and other enabled checks remain active. | approved by the maintainer for emb-http, 2026-12-11 | 2027-06-13 |
+| misc-include-cleaner | tests/docs/ | EN-03.5. Each harness here and the `.inc` its document generates are one translation unit split across two files by design: the harness supplies the includes and stubs, the `.inc` holds the example. The check reads each file's includes against that file's own uses, so every include a harness makes for its example reads as unused, and keeping them is the only way the example compiles. | Unused includes can remain in a harness; each example is compiled and the harness-only scope keeps these includes out of the installed library. | approved by the maintainer for emb-http, 2026-12-11 | 2027-06-13 |
+| misc-use-internal-linkage | tests/docs/ | EN-03.5. The functions an example defines are a reader's code, with the external linkage a reader's code has; making them `static` or anonymous would show the reader a different program from the one they write, and an unused internal function is then a `-Wunused-function` error under the strict flags. | Unneeded external linkage can remain; harnesses compile examples without shipping their functions in the installed library. | approved by the maintainer for emb-http, 2026-12-11 | 2027-06-13 |

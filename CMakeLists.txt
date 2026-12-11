@@ -1,0 +1,64 @@
+cmake_minimum_required(VERSION 3.26)
+
+include(cmake/house_bootstrap.cmake)
+
+project(emb_http VERSION 0.1.0 LANGUAGES CXX)
+
+house_cxx_common_settings(OFF)
+
+# Every compiled source is owned, so -Werror applies to all of them.
+house_cxx_add_strict_target(emb_http_strict)
+
+# Profile definitions propagate through emb_http_config because they
+# determine consumer class layouts. An unknown value fails configure.
+house_cxx_declare_enum_option(EMB_HTTP NAME PROFILE
+    DEFAULT default VALUES default p8-rp2350
+    DOC "emb-http sizing profile")
+
+# Sanitizers are set before creating GoogleTest so both sides of library
+# boundaries are instrumented.
+house_cxx_enable_sanitizers(EMB_HTTP)
+
+# Options are declared before subdirectories read them.
+house_cxx_declare_tests_option(EMB_HTTP)
+
+# Fuzzing is declared here so unsupported configurations report why it is
+# unavailable.
+house_cxx_declare_fuzzers_option(EMB_HTTP)
+
+# The top-level project owns package exports.
+house_cxx_declare_install_option(EMB_HTTP)
+
+# Exported targets need their dependencies in an export set, so dependency
+# install rules are enabled before fetching.
+house_cxx_propagate_install(EMB_HTTP EMB_UTIL)
+house_cxx_dependency(emb_util
+    REPOSITORY https://github.com/jamesfxley/emb-util.git
+    REVISION 196bd9863c59d186e8c004070183df3ba548b642)
+house_cxx_make_available(emb_util)
+
+add_subdirectory(src)
+
+if(EMB_HTTP_ENABLE_TESTS)
+    house_cxx_enable_gtest()
+    add_subdirectory(tests)
+endif()
+
+if(EMB_HTTP_ENABLE_INSTALL)
+    # house_cxx_install_package strips the namespace prefix so imported
+    # targets match source targets. The test double is exported for
+    # downstream tests.
+    house_cxx_install_package(
+        PACKAGE emb_http VERSION ${PROJECT_VERSION}
+        NAMESPACE emb_http
+        TARGETS
+            emb_http_strict
+            emb_http_core
+            emb_http_config
+            emb_http_util
+            emb_http_tcp
+            emb_http_http
+            emb_http_testing
+        DEPENDS emb_util
+    )
+endif()

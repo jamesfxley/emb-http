@@ -1,0 +1,6 @@
+# Each harness and generated .inc form one translation unit. The two check
+# exceptions are registered in docs/deviations.md.
+InheritParentConfig: true
+Checks: >
+  -misc-include-cleaner,
+  -misc-use-internal-linkage
