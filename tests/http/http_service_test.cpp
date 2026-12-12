@@ -1781,10 +1781,11 @@ TEST(HttpServiceTest, StaticBodyAndGeneratorRoutesAllocateNothingAfterStart) {
 // transport until the service consumes bytes, so every request is answered in
 // full and nothing is dropped (AR-6).
 TEST(HttpServiceTest, PipelinedBurstLargerThanTheWindowIsNeverDropped) {
-    constexpr std::size_t REQUESTS = 200;
     constexpr std::string_view REQUEST = "GET /p HTTP/1.1\r\nHost: h\r\n\r\n";
-    static_assert(REQUESTS * REQUEST.size() > emb_http::ADVERTISED_RX_WINDOW,
-                  "the burst must exceed the receive window");
+    // Twice the active profile's window, so the burst exceeds it whatever the
+    // profile.
+    constexpr std::size_t REQUESTS =
+        ((2 * emb_http::ADVERTISED_RX_WINDOW) / REQUEST.size()) + 1;
 
     Harness harness(/*send_capacity=*/64);
     HttpService::KeepAliveConfig keep_alive;
