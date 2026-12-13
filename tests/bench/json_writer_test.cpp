@@ -39,6 +39,28 @@ TEST(JsonWriterTest, EscapesQuotesBackslashesAndControlCharacters) {
     EXPECT_EQ(json.view(), R"({"k\"":"a\"b\\c\u000a\u001f"})");
 }
 
+TEST(JsonWriterTest, SpaceAndDeletePassThroughUnescaped) {
+    std::array<char, 32> buffer{};
+    JsonWriter json(buffer);
+    json.begin_object();
+    // 0x20 is the first byte JSON allows unescaped; 0x7f needs no escape.
+    json.text("a b", " \x7f");
+    json.end_object();
+    ASSERT_TRUE(json.ok());
+    EXPECT_EQ(json.view(), "{\"a b\":\" \x7f\"}");
+}
+
+TEST(JsonWriterTest, AKeylessObjectAfterASiblingIsSeparatedByAComma) {
+    std::array<char, 32> buffer{};
+    JsonWriter json(buffer);
+    json.begin_object();
+    json.end_object();
+    json.begin_object();
+    json.end_object();
+    ASSERT_TRUE(json.ok());
+    EXPECT_EQ(json.view(), "{},{}");
+}
+
 TEST(JsonWriterTest, BytesAbove0x7fPassThroughUnchanged) {
     std::array<char, 64> buffer{};
     JsonWriter json(buffer);

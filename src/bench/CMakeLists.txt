@@ -1,5 +1,6 @@
 add_library(emb_http_bench STATIC
     bench.cpp
+    json_writer.cpp
 )
 add_library(emb_http::bench ALIAS emb_http_bench)
 
