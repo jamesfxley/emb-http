@@ -36,6 +36,10 @@ through CTest.
 - `src/util/` holds `TxRing`. `FixedString`, byte accessors and `HeapWatermark`
   belong to emb-util.
 - `src/testing/` holds `FakeTcpTransport` for host tests of the HTTP layer.
+- `src/bench/` holds the benchmark routes and the `Platform` interface that an
+  adapter implements (AR-14). `tools/bench/bench.py` is the driver; it needs
+  an adapter serving the routes, so no gate here runs it.
+- `tests/bench/` tests the routes over the fake transport and a fake platform.
 - `src/config/` carries sizes and profile definitions as INTERFACE usage
   requirements.
 - `src/include/emb_http/emb_http.hpp` is the umbrella header, outside the
@@ -54,7 +58,7 @@ rules. The [House routes](../infra/agents/AGENTS.md) name the guides.
 
 - Targets take `-Werror` through `emb_http_strict`.
 - `docs/technical-specification.md` owns requirements under
-  `AR/BR/TR/NR/OR`. A requirement that names a network stack's behaviour
+  `AR/PR/RR/BR/TR/NR/OR`. A requirement that names a network stack's behaviour
   belongs to the adapter for that stack.
 - The [allocation model](architecture.md#allocation) explains the copied-body
   exception (AR-1). A capacity failure is never a truncation;

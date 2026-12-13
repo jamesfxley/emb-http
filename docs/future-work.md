@@ -73,3 +73,109 @@ written. The resource budgets are replaced rather than extended.
 ### Affected repositories
 
 emb-http and every transport adapter.
+
+## FW-4 — Automated tests of the bench driver
+
+### What is absent
+
+`tools/bench/bench.py` has no automated tests.
+
+### Why it is not built
+
+This repository has no Python test gate, and a runner added for one file would
+be machinery the repository's gates do not run. The driver's verdicts are
+exercised only when an adapter runs it against a target.
+
+### What would have to be true to build it
+
+The repository gains a Python test gate. The first targets are the pure
+helpers: `verdict`, `supplied`, the allocation helpers
+(`transport_alloc_failures`, `transport_alloc_verdict`, `recorded_memerr`),
+`baseline_filename` and `history_comparison`. Acceptance: each helper has a
+test that fails under a mutation of the code it covers, including a failed
+read, which must fail a check rather than make it not applicable.
+
+### Version cost
+
+Not breaking under `EN-06.1`: the driver is a tool, not an installed
+interface.
+
+### Affected repositories
+
+emb-http.
+
+## FW-5 — Figures an adapter may leave absent or unmeasured
+
+### What is absent
+
+The bench's platform interface leaves some figures optional, and the driver
+reports the checks that need them as not applicable when an adapter omits
+them. Some required figures a build cannot measure, and the driver reports
+those checks as not measured, never as a pass. Every adapter supplies the rest:
+post-init heap growth where its build can measure it, receive timing, lock-hold
+timing where its build samples it, and failed allocations.
+
+May be absent (not applicable):
+
+- `rx_buffer_pool` (RR-6, t22), `tx_segment_pool`, `connection_pool` and
+  `heap` (the pool `err` fields in RR-4): not every transport has such a
+  pool, and a transport that does not manage these pools itself has nothing to
+  report. Closing it: a transport-neutral definition of each pool that every
+  adapter can fill, or a decision to drop the pool fields.
+- `retransmission_timeout_ms` (PR-9, t20): the figure is a transport's initial
+  retransmission timeout, which lwIP configures at build time. The research
+  behind this deferral did not establish a documented equivalent for a socket
+  transport; that is unconfirmed. Closing it: an official source for the
+  equivalent timeout on each adapter's transport.
+- The whole `tcp` group, `xmit`, `recv`, `drop` and `memerr` (t12; `tcp.memerr`
+  is also recorded by t7, t20 and t22): lwIP counts segments, drops and memory
+  errors for the whole stack. No documented per-connection or per-process
+  Linux counter has that meaning; the kernel's SNMP counters are system-wide
+  and move with other processes' traffic. Closing it: a per-process or
+  per-listener counter with documented meaning on each adapter's transport.
+- Free heap (the plateau check of t7): Linux has no equivalent of the Pico's
+  free-heap figure, the room left below the stack. glibc's free-block total
+  covers only the main arena, which is a different quantity. Closing it: a
+  single definition of free heap that every allocator can report.
+- `transport_connection_capacity` (`/info`): lwIP bounds connections with a
+  fixed pool of protocol control blocks. A socket transport may have no such
+  fixed table, and what bounds its connections is unconfirmed. Closing it: a definition of the capacity that means the same
+  on each transport.
+
+May be not measured (the check records not measured, never a pass):
+
+- Post-init heap growth under a sanitizer (AR-1; t7, t15, t18, t21): a
+  sanitizer replaces the allocator whose figure the adapter reads, so the
+  adapter has no growth figure to report. Closing it: a
+  growth measure that a sanitized build can report, or a run of the case in a
+  build without the sanitizer.
+- Lock hold in a build that does not sample it (AR-3; t5): pico-http compiles
+  its sampler out of a release build, and such a build reports zero samples.
+  Closing it: a sampler that every build keeps, or a rule that the case runs
+  only in a build that samples.
+
+### Why it is not built
+
+Each figure has no documented equivalent that every adapter can measure the
+same way. Requiring one now would make the bench demand a figure of one
+transport that another cannot supply, or accept a figure that means something
+else. The sources are the Linux `tcp_info` structure and kernel SNMP counter
+documentation, lwIP's statistics source and glibc's `mallinfo2`.
+
+### What would have to be true to build it
+
+For each figure, an equivalent that the specification defines in
+transport-neutral terms and that every adapter measures the same way, so the
+check judges the same thing everywhere. Every exception above is reconsidered
+as a whole, not one at a time. Acceptance: the figure moves from optional to
+required in `Platform`, or its build measures it, and the specification and
+the driver stop reporting the check as not applicable or not measured.
+
+### Version cost
+
+Breaking under `EN-06.1` for every adapter, because a pure virtual member is
+added to `Platform`.
+
+### Affected repositories
+
+emb-http and every transport adapter.

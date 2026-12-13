@@ -223,6 +223,152 @@ const std::size_t live = server->active_connections();
 See `HttpService::Statistics` for the full counter list. The application
 decides how to expose it.
 
+## Benchmarking an adapter
+
+`emb_http::bench` serves the benchmark routes on an `HttpService`, and
+`tools/bench/bench.py` drives them over the network. The same routes and the
+same quantities serve every adapter. Each adapter's values differ, so the
+adapter keeps its own target values and baseline records. The driver reports
+a check on an optional figure that the adapter omits as not applicable, and
+fails a check whose required figure is absent or unreadable (AR-14, §11 of the
+specification).
+
+### Wiring the library into an adapter
+
+1. Link `emb_http::bench`. It is not part of `emb_http::core`, so a firmware
+   image that does not benchmark does not carry it.
+2. Implement `emb_http::bench::Platform`. These members are pure virtual, so
+   every adapter supplies them and the bench judges the same things on each:
+   the uptime in milliseconds, a CPU burn of a number of microseconds, the
+   reset of the adapter's resettable counters (which also restarts
+   heap-growth tracking), the build identity (version, board, profile and
+   build type, each at most `Platform::MAX_INFO_TEXT_BYTES` bytes), post-init
+   heap growth (`heap_growth_measurable()` and
+   `post_init_heap_growth_bytes()`), `transport_stats()` (whose
+   `alloc_failures` is required), lock-hold timing, receive timing, and
+   `lock_shared_state()` with `unlock_shared_state()`. A build that cannot
+   measure a required figure says so and never reports zero: a build whose
+   allocator cannot report heap growth, such as one under a sanitizer, returns
+   false from `heap_growth_measurable()`, and a build that does not sample
+   lock hold, as pico-http does in a release build, reports zero samples. The
+   members with defaults may be left out, and the routes then omit the figure:
+   free heap (return `std::nullopt` when the adapter cannot report it, never
+   0), the pools and the `tcp` counters in `transport_stats()`, the
+   transport's connection capacity and retransmission timeout, and
+   adapter-specific
+   `/info` entries (at most `Platform::MAX_INFO_PAIRS` of them, each key at
+   most `Platform::MAX_INFO_KEY_BYTES` and each text value at most
+   `Platform::MAX_INFO_TEXT_BYTES` bytes, none needing a JSON escape, so
+   `/info` fits its 2048-byte buffer with every optional field present).
+3. Construct a `Bench` over the service and the platform. It holds both by
+   reference and registers handlers that refer to itself, so it stays at a
+   fixed address for as long as the service serves.
+4. Call `Bench::register_routes()` before `HttpService::start()`. It returns
+   false if the service rejected a route.
+5. Call `Bench::poll()` from the main loop, outside the transport's callbacks.
+   It completes the `/heavy-deferred/<ms>` requests recorded since the last
+   call. It burns the requested time outside the platform's lock, so network
+   processing continues while the work runs. An adapter whose callbacks and main
+   loop run in different contexts implements `lock_shared_state()` and
+   `unlock_shared_state()` with its stack's lock; `poll()` takes it only around
+   its access to the table. An adapter with one context implements them as
+   empty functions.
+
+The library includes no platform, SDK, network-stack or operating-system
+header. Where the target has 4-byte pointers and the default header caps, it
+also `static_assert`s the slot-layout figures of the specification's §3.1 and
+§3.4, so a 32-bit adapter build fails until the tables move with a layout
+change.
+
+### What the routes report
+
+An optional field the adapter does not supply is omitted from the response.
+It is never written as zero, so the driver can tell "none" from a real zero.
+A required figure is always reported. A build that cannot measure heap growth
+says so with `post_init_heap_growth_measured` false and leaves the byte figure
+out, and a build that does not sample lock hold reports zero samples; neither
+is written as a measured zero.
+
+| Route | Fields |
+|---|---|
+| `GET /stats` | The service counters, `post_init_heap_growth_measured`, `lock_hold_samples`, `lock_hold_within_500us`, `lock_hold_max_us`, `receive_samples`, `receive_within_1ms`, `receive_max_us`, `receive_total_within_1ms` and `receive_total_max_us` always; `post_init_heap_growth_bytes` when `post_init_heap_growth_measured` is true; `free_heap_bytes` when the platform supplies it |
+| `GET /transport_stats` | `alloc_failures` always; the pools `rx_buffer_pool`, `tx_segment_pool`, `connection_pool` and `heap` (each `{avail, used, max, err}`) and `tcp` (`{xmit, recv, drop, memerr}`), each when the transport supplies it |
+| `GET /info` | `version`, `board`, `profile`, `build_type`, `tx_ring_capacity`, `max_connections`, the keep-alive settings and `payload_max_bytes`; `transport_connection_capacity` and `retransmission_timeout_ms` when supplied; then the adapter's own entries |
+| `GET /limits` | The compiled limits and the configured timeouts |
+| `POST /stats/reset` | Resets the service's counters and calls the platform's reset; reports the connections open at the reset |
+
+`/transport_stats` replaces an lwIP-specific statistics route. An adapter over
+lwIP with `LWIP_STATS` maps its fields like this:
+
+| lwIP | `/transport_stats` |
+|---|---|
+| `lwip_stats.mem` | `heap` |
+| `lwip_stats.memp[MEMP_PBUF_POOL]` | `rx_buffer_pool` |
+| `lwip_stats.memp[MEMP_TCP_SEG]` | `tx_segment_pool` |
+| `lwip_stats.memp[MEMP_TCP_PCB]` | `connection_pool` |
+| `lwip_stats.tcp` (`xmit`, `recv`, `drop`, `memerr`) | `tcp` |
+| `MEMP_PBUF` (the pool for `PBUF_ROM` headers) | No neutral field. An adapter counts its `err` in `alloc_failures`, because no reported pool counts it |
+| `MEMP_NUM_TCP_PCB` | `transport_connection_capacity` in `/info` |
+| `LWIP_TCP_RTO_TIME` | `retransmission_timeout_ms` in `/info` |
+
+`alloc_failures` is the failed allocations in the transport that no reported
+pool's `err` already counts, so the bench, which judges `alloc_failures` and
+each reported pool's `err` (except `connection_pool.err`, which a refused
+connection raises by design), counts an allocation failure once. A transport
+with other pools reports the ones it has. A transport with none, such as one
+over operating-system sockets, reports `alloc_failures` and what else it can
+count.
+
+### Running the driver
+
+`bench.py` uses only the Python standard library.
+
+```sh
+python3 tools/bench/bench.py --host 192.0.2.10
+python3 tools/bench/bench.py --host 192.0.2.10 --tests t1,t3,t6
+python3 tools/bench/bench.py --host 192.0.2.10 --tests t7 --duration 300
+python3 tools/bench/bench.py --host 192.0.2.10 --baseline-dir <adapter>/baselines
+```
+
+Results print as a table and are saved to `results/bench-<timestamp>.json`
+with `format_version` 2. All cases run by default except t7 (soak; set its
+length with `--duration`), t14 (timeout precision), t17 (body-mode
+comparison), t18 (copied-body heap mechanism) and t21 (abuse run).
+
+A check on an optional field that the adapter omitted reports `not
+applicable` in the table and the file. It neither passes nor fails, and the
+exit status ignores it. Only these checks can be not applicable: the
+free-heap plateau of t7, the `rx_buffer_pool` part of t22, t12's `tcp`
+counters and t20's gap expectation (`retransmission_timeout_ms`). The
+allocation checks of t7, t20 and t22 skip a pool the adapter omits and always
+judge `alloc_failures`; they record `tcp.memerr` beside the verdict and do not
+judge it. Every other figure is required. A required
+figure that is absent, or a `/stats` or `/transport_stats` read that failed,
+fails the check; it is never not applicable. A case that raises is logged with
+its traceback and the run continues.
+
+A required figure that a build cannot measure is recorded as `not measured` in
+the table and the file. It is never a pass and never a failure, and the case's
+other checks decide; a case with no other check, such as t15, records `not
+measured`. An adapter that samples lock hold only in debug builds reports zero
+samples in a release build, and t5 then records the lock hold as not measured
+(AR-3). An adapter whose allocator cannot report heap growth, such as one
+under a sanitizer, returns false from `heap_growth_measurable()`, `/stats`
+then reports `post_init_heap_growth_measured` false and leaves out
+`post_init_heap_growth_bytes`, and the heap checks of t7, t15, t18 and t21 are
+recorded as not measured (AR-1). A zero receive-timing sample count fails t1.
+A reply to a route the driver reads, `/info`, `/stats` or `/transport_stats`,
+with any status but 200 is a failed read: the run stops when `/info` fails,
+and a check that needs a failed read fails.
+
+`--baseline-dir` names the adapter's baseline records. The driver looks for
+`<board>-<profile>[-debug-t5].json` there, with the separators removed from
+the board and profile names, and compares the figures it records. A baseline
+without `format_version` is version 1, and versions 1 and 2 compare alike;
+any other version, or conditions that differ from the run's, is reported as
+unavailable. Without the option there is no comparison. The
+comparison records differences and never changes the exit status.
+
 ## Testing on the host
 
 Inject `FakeTcpTransport` to exercise the service without a network:

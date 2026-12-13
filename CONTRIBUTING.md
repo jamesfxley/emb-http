@@ -26,9 +26,10 @@ A pull request states its verification by level, as its template asks
 printed, or "Not run" with the reason and what it leaves unverified. This
 repository builds and tests on a host only, so its target-build and device
 levels are "Not run" here. A change to behaviour that a transport adapter
-relies on says what it leaves unverified there. This repository has no
-benchmarks. A change that claims or risks a measured figure says that the
-figure is unverified here (`EN-06.10`).
+relies on says what it leaves unverified there. This repository has the
+benchmark routes and driver but no target to run them on, so it measures no
+figure. A change that claims or risks a measured figure says that the figure
+is unverified here (`EN-06.10`).
 
 Issue titles state an observable fact, without type prefixes. Discuss substantial
 changes before implementation, and record deliberately deferred work in
