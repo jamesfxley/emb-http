@@ -25,6 +25,12 @@ Transport adapters implement `ITcpTransport` in their own repositories. The
 [usage guide](docs/usage-guide.md#porting-a-custom-transport-or-profile)
 describes how to write one.
 
+An adapter serves the shared benchmark routes by linking `emb_http::bench` and
+implementing its `Platform` interface. One driver, `tools/bench/bench.py`,
+measures every adapter, and each adapter keeps its own target values and
+baseline records. The [usage guide](docs/usage-guide.md#benchmarking-an-adapter)
+describes the wiring.
+
 ## Quick start
 
 ```cmake
@@ -78,8 +84,9 @@ server.start(80);
 | `emb_http::tcp` | The `ITcpTransport` interface, connection IDs, slot table, timeout scheduler and `TransportBase`, the base class for transport adapters |
 | `emb_http::config` | The sizing profile, boundary limits and slot count. Carries the profile selection as a usage requirement, so a consumer is compiled against the same layout it links |
 | `emb_http::util` | `TxRing`, the header-only transmit ring. `FixedString` and the byte accessors are emb-util's |
+| `emb_http::bench` | The benchmark routes (`Bench`) and the `Platform` interface an adapter implements to supply uptime, CPU burn, counters and identity. Installed with the package and not part of `emb_http::core` |
 | `emb_http::testing` | `FakeTcpTransport` and `ServiceHarness`: drive the HTTP layer from host tests (deliver bytes, ack sends, inject RSTs, advance time). Installed with the package |
-| `emb_http::core` | Umbrella INTERFACE target linking the library targets above |
+| `emb_http::core` | Umbrella INTERFACE target linking `config`, `util`, `tcp` and `http` |
 
 The emb-util dependency is pinned in CMakeLists.txt. The `infra` submodule
 supplies the pinned House build support. Source overrides are explicit;
@@ -135,7 +142,7 @@ header caps are set independently with `EMB_HTTP_MAX_HEADER_NAME` and
 - [Contributing](CONTRIBUTING.md): how a change is proposed, and what the gates
   ask of it
 - [Technical specification](docs/technical-specification.md): normative;
-  requirement IDs `AR/BR/TR/NR/OR`, their pass criteria and the traceability
+  requirement IDs `AR/PR/RR/BR/TR/NR/OR`, their pass criteria and the traceability
   matrix
 - [Architecture](docs/architecture.md): how the core works: connection
   slots, RX/TX paths, backpressure, timeouts, observability

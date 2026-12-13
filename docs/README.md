@@ -4,9 +4,9 @@
 |---|---|---|
 | [traceability-exceptions.txt](traceability-exceptions.txt) | Requirements no source file can cite (EN-02.7). | Reviewing uncitable requirements. |
 | [orientation.md](orientation.md) | How this repository is built and gated, how it is laid out, and the repository's invariants and traps | Working in it for the first time, or before an edit |
-| [technical-specification.md](technical-specification.md) | Normative. Scope, assumptions, resource budgets, and every requirement (`AR`/`BR`/`TR`/`NR`/`OR`) with its pass criterion. | Deciding what the library must do, or citing a requirement from code |
+| [technical-specification.md](technical-specification.md) | Normative. Scope, assumptions, resource budgets, and every requirement (`AR`/`PR`/`RR`/`BR`/`TR`/`NR`/`OR`) with its pass criterion, and the measurement methodology. | Deciding what the library must do, or citing a requirement from code |
 | [architecture.md](architecture.md) | How the implementation works, layer by layer: modules, connection identity, the RX and TX paths, timeouts, teardown. | Changing the internals |
-| [usage-guide.md](usage-guide.md) | Practical usage: setup, routes, the three body modes, framing, limits, host testing, writing a transport adapter. | Building an application or an adapter on the library |
+| [usage-guide.md](usage-guide.md) | Practical usage: setup, routes, the three body modes, framing, limits, benchmarking an adapter, host testing, writing a transport adapter. | Building an application or an adapter on the library |
 | [future-work.md](future-work.md) | Work deliberately not done, one entry per deferral, with its reason and cost (`EN-03.7`) | Asking whether something absent is planned, or before proposing a feature |
 | [deviations.md](deviations.md) | Standing (scope-wide) deviations from the coding standard, each with a rationale, a risk assessment and a review date | Adding or reviewing a suppression |
 | [deviation-budget.txt](deviation-budget.txt) | One suppression ceiling per language, governed by EN-00.6 | Same |

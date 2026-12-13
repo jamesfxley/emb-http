@@ -21,6 +21,9 @@ This guide describes the implementation. Requirement tags refer to the
    │ FakeTcpTransport     src/testing/    │  host: simulated wire for tests
    └──────────────────────────────────────┘
 
+   Bench                     src/bench/     benchmark routes on an HttpService;
+                                            an adapter supplies a Platform
+
    src/config/   sizing profile, boundary limits, slot count  (every sizing layer)
    src/util/     TxRing  (FixedString and as_bytes are emb-util's)
    src/include/  emb_http.hpp umbrella and version constants
@@ -187,6 +190,26 @@ the `emb_util::Result` convention that zero means success.
 byte counters (OR-1). An application serves them as it chooses. Post-init heap
 growth is measured outside the service, with emb-util's `HeapWatermark`
 (AR-1, emb_util:MR-1).
+
+## Bench library
+
+`src/bench/` registers the benchmark routes on an `HttpService` (AR-14). It
+reaches the platform only through the abstract `bench::Platform`: uptime, a CPU
+burn, the counter reset, the build identity, post-init heap growth, receive
+and lock-hold timing and the failed-allocation count are required, and free
+heap, the pools, the `tcp` counters, the connection capacity and the
+retransmission timeout are optional. A route writes an optional field only when
+the platform supplies it, through `detail::JsonWriter`, a fixed-buffer writer
+that allocates nothing and marks the document failed when it overflows.
+`Bench` holds one scratch buffer for all routes, which is safe because
+handlers run one at a time on the transport's context.
+
+`/heavy-deferred/<ms>` records the request's `RequestId` and duration in a
+table of `MAX_PENDING` entries and returns `Disposition::PENDING`. The
+adapter's main loop calls `Bench::poll()`, which claims an entry under the
+platform's lock, burns outside it and resolves the request through
+`HttpService::respond()`. The layout assertions of §3.1 sit in `bench.cpp`. The
+usage guide says how an adapter wires the library.
 
 ## Allocation
 

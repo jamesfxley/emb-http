@@ -4,6 +4,7 @@ add_subdirectory(config)
 add_subdirectory(util)
 add_subdirectory(tcp)
 add_subdirectory(http)
+add_subdirectory(bench)
 add_subdirectory(testing)
 
 add_library(emb_http_core INTERFACE)
