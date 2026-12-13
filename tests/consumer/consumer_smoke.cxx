@@ -7,6 +7,8 @@
 #include <memory>
 #include <span>
 
+#include "emb_http/bench/bench.hpp"
+#include "emb_http/bench/platform.hpp"
 #include "emb_http/emb_http.hpp"
 // The installed package includes the transport extension header.
 #include "emb_http/tcp/transport_base.hpp"
@@ -72,6 +74,45 @@ class ConsumerTransport
     void close_server() override { close_all_clients(); }
 };
 
+// A downstream adapter must be able to implement the bench's platform from
+// the installed package alone (AR-14).
+class ConsumerPlatform final : public emb_http::bench::Platform {
+   public:
+    [[nodiscard]] std::uint32_t uptime_ms() const override { return 0; }
+
+    void burn_cpu_us(std::uint32_t /*microseconds*/) override {}
+
+    void reset_counters() override {}
+
+    [[nodiscard]] emb_http::bench::BuildIdentity identity() const override {
+        return {"0", "host", "default", "Release"};
+    }
+
+    [[nodiscard]] bool heap_growth_measurable() const override { return true; }
+
+    [[nodiscard]] std::uint32_t post_init_heap_growth_bytes() const override {
+        return 0;
+    }
+
+    [[nodiscard]] emb_http::bench::TransportStats transport_stats()
+        const override {
+        return {};
+    }
+
+    [[nodiscard]] emb_http::bench::LockHoldStats lock_hold_stats()
+        const override {
+        return {};
+    }
+
+    [[nodiscard]] emb_http::bench::ReceiveStats receive_stats() const override {
+        return {};
+    }
+
+    void lock_shared_state() override {}
+
+    void unlock_shared_state() override {}
+};
+
 }  // namespace
 
 int main() {
@@ -97,6 +138,13 @@ int main() {
     // profile fields not checked by the assertions above.
     emb_http::HttpService service(
         std::make_unique<emb_http::testing::FakeTcpTransport>());
+    // The bench routes register against the installed service and archive.
+    ConsumerPlatform platform;
+    emb_http::bench::Bench bench(service, platform);
+    if (!bench.register_routes()) {
+        std::puts("the installed package's bench routes were rejected");
+        return 1;
+    }
     if (!service.start(80)) {
         std::puts("the installed package's HttpService did not start");
         return 1;

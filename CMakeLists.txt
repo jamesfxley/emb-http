@@ -58,6 +58,7 @@ if(EMB_HTTP_ENABLE_INSTALL)
             emb_http_util
             emb_http_tcp
             emb_http_http
+            emb_http_bench
             emb_http_testing
         DEPENDS emb_util
     )

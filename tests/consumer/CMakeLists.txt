@@ -16,6 +16,7 @@ target_link_libraries(consumer_smoke PRIVATE
     emb_http::util
     emb_http::tcp
     emb_http::http
+    emb_http::bench
     emb_http::testing
 )
 

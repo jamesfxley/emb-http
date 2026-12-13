@@ -9,6 +9,7 @@ PROJECT_BRIEF = "Portable HTTP/1.1 server core for embedded targets"
 INPUT         = src/include \
                 src/config/include \
                 src/http/include \
+                src/bench/include \
                 src/tcp/include \
                 src/util/include \
                 src/testing/include
