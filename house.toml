@@ -1,7 +1,7 @@
 [house]
 platform = "infra"
 repository = "https://github.com/jamesfxley/house.git"
-languages = ["cxx"]
+languages = ["cxx", "python"]
 licence = "MIT"
 
 [packages.root]
