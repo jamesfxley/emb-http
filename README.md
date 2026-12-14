@@ -37,7 +37,7 @@ describes the wiring.
 include(FetchContent)
 FetchContent_Declare(emb_http
     GIT_REPOSITORY https://github.com/jamesfxley/emb-http.git
-    GIT_TAG v0.1.0)  # pin the release you build against
+    GIT_TAG v0.1.1)  # pin the release you build against
 FetchContent_MakeAvailable(emb_http)
 
 target_link_libraries(app PRIVATE emb_http::core)

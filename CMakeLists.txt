@@ -2,7 +2,7 @@ cmake_minimum_required(VERSION 3.26)
 
 include(cmake/house_bootstrap.cmake)
 
-project(emb_http VERSION 0.1.0 LANGUAGES CXX)
+project(emb_http VERSION 0.1.1 LANGUAGES CXX)
 
 house_cxx_common_settings(OFF)
 
