@@ -418,8 +418,9 @@ emb_http::HttpService server(std::move(transport));
 static_cast<void>(server.start(80));
 
 auto id = wire->connect();                          // accept a connection
-// Bytes from the peer. The count can be short only past the receive window.
-static_cast<void>(wire->deliver_text(id, "GET / HTTP/1.1\r\n\r\n"));
+// Bytes from the peer. The request fits the receive window, so all of it arrives.
+static_cast<void>(
+    wire->deliver_text(id, "GET / HTTP/1.1\r\nHost: test\r\n\r\n"));
 wire->deliver_ack(id, wire->send_inflight(id));     // peer "reads" (frees credit)
 const std::string response = wire->sent_text(id);         // everything sent so far
 ```
