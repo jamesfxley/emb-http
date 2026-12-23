@@ -378,9 +378,16 @@ what makes the handler's eventual `respond()` inert (AR-4).
   the exit status, and a case with no other check records `not measured`. A case that raises is recorded with its traceback and the run
   continues.
 - **Baselines**: each adapter keeps its own baseline records, in the same
-  format version, and passes their directory with `--baseline-dir`. Without the
-  option there is no comparison. A comparison records numeric differences and
-  no performance verdict, and no numerical comparison changes the exit status.
+  format version, and passes their directory with `--baseline-dir`. A baseline
+  is named `<board>-v<major>.<minor>-<profile>[-<variant>].json`: the board and
+  profile that `/info` reports, unchanged, the library release measured, and
+  the variant `debug` for a Debug build and none otherwise. The driver compares
+  a run with the file of the newest release whose whole name matches it, major
+  and minor compared as numbers. With no match, or a directory that cannot be
+  read, the comparison is `unavailable` with a reason that names the expected
+  name and the directory. Without the option there is no comparison. A
+  comparison records numeric differences and no performance verdict, and no
+  numerical comparison changes the exit status.
   A baseline without `format_version` is version 1; versions 1 and 2 name the
   compared figures alike and compare alike. Committed records stay unchanged.
   Review assesses trends and jumps.

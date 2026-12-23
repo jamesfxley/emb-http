@@ -361,13 +361,19 @@ A reply to a route the driver reads, `/info`, `/stats` or `/transport_stats`,
 with any status but 200 is a failed read: the run stops when `/info` fails,
 and a check that needs a failed read fails.
 
-`--baseline-dir` names the adapter's baseline records. The driver looks for
-`<board>-<profile>[-debug-t5].json` there, with the separators removed from
-the board and profile names, and compares the figures it records. A baseline
-without `format_version` is version 1, and versions 1 and 2 compare alike;
-any other version, or conditions that differ from the run's, is reported as
-unavailable. Without the option there is no comparison. The
-comparison records differences and never changes the exit status.
+`--baseline-dir` names the adapter's baseline records, each named
+`<board>-v<major>.<minor>-<profile>[-<variant>].json`. `<board>` and
+`<profile>` are the values `/info` reports, unchanged, such as `pico2_w` and
+`p8-rp2350`; the variant is `debug` for a Debug build, and there is none
+otherwise. `<major>.<minor>` is the library release measured. The driver
+compares the run with the matching file of the newest release, major and minor
+compared as numbers, so `v0.10` is newer than `v0.9`. A name that differs in
+any part does not match. With no match, or a directory that cannot be read, the
+comparison is reported as unavailable with the expected name and the directory.
+A baseline without `format_version` is version 1, and versions 1 and 2 compare
+alike; any other version, or conditions that differ from the run's, is reported
+as unavailable. Without the option there is no comparison. The comparison
+records differences and never changes the exit status.
 
 ## Testing on the host
 
