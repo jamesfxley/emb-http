@@ -21,39 +21,51 @@ using emb_http::HttpProfile;
 struct SignedMaxRequestLine : DefaultHttpLimits {
     static constexpr int MAX_REQUEST_LINE = 1;
 };
+
 struct SignedMaxMethod : DefaultHttpLimits {
     static constexpr int MAX_METHOD = 1;
 };
+
 struct SignedMaxUri : DefaultHttpLimits {
     static constexpr int MAX_URI = 1;
 };
+
 struct SignedMaxVersion : DefaultHttpLimits {
     static constexpr int MAX_VERSION = 1;
 };
+
 struct SignedMaxHeaderLine : DefaultHttpLimits {
     static constexpr int MAX_HEADER_LINE = 1;
 };
+
 struct SignedMaxHeaders : DefaultHttpLimits {
     static constexpr int MAX_HEADERS = 1;
 };
+
 struct SignedMaxRequestHead : DefaultHttpLimits {
     static constexpr int MAX_REQUEST_HEAD = 1;
 };
+
 struct SignedMaxBufferedBody : DefaultHttpLimits {
     static constexpr int MAX_BUFFERED_BODY = 1;
 };
+
 struct SignedMaxConnections : DefaultHttpProfile {
     static constexpr int MAX_CONNECTIONS = 1;
 };
+
 struct SignedMaxPendingResponses : DefaultHttpProfile {
     static constexpr int MAX_PENDING_RESPONSES = 1;
 };
+
 struct SignedHeadCapacity : DefaultHttpProfile {
     static constexpr int HEAD_CAPACITY = 1;
 };
+
 struct SignedGeneratorChunk : DefaultHttpProfile {
     static constexpr int GENERATOR_CHUNK = 1;
 };
+
 struct SignedRxCapacity : DefaultHttpProfile {
     static constexpr int RX_CAPACITY = 1;
 };

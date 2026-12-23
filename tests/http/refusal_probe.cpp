@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: MIT
 // Compile-failure probes. With PROBE undefined the file builds normally.
 // Each PROBE value enables one statement that the build must refuse.
+#if defined(PROBE) && PROBE >= 4 && PROBE <= 6
 #include <type_traits>
+#endif
 
 #include "emb_http/http/headers.hpp"
 #include "emb_http/http/message.hpp"
