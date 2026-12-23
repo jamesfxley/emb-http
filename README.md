@@ -162,5 +162,10 @@ steps.
 
 ## AI-assisted development
 
-This repository is developed with AI assistance; the maintainer owns design,
-review and acceptance.
+This project is developed with AI assistance. Design decisions, review and
+acceptance are human; an AI agent writes and refactors code under direction and
+against a written engineering standard. Every change passes the repository's own
+gates before it lands.
+
+This section is a disclosure and gives no warranty. The terms in
+[LICENSE](LICENSE) apply unchanged, including its disclaimer of warranties.

@@ -6,8 +6,10 @@ Cortex-M33, with no Pico SDK or network stack. Its `house.toml` selects the
 pinned platform and package modes. Read README.md, CONTRIBUTING.md and
 docs/README.md before work.
 
-Done means `python3 dev.py check` passes against the final state and the final
-diff is reviewed. Use `py -3 dev.py check` on Windows where installed.
+Done means `python3 dev.py check` and
+`python3 dev.py toolchain run pytest -W error` pass against the final state and
+the final diff is reviewed. Run `python3 dev.py toolchain install --profile tests`
+once before the tests. Use `py -3 dev.py check` on Windows where installed.
 `python3 dev.py check --list` names applicable gates; `--all` adds online checks.
 Warnings fail. Report unavailable checks as missing evidence, never as passes.
 

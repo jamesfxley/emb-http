@@ -338,7 +338,8 @@ TEST(FakeTcpTransportTest, ReentrantFlushDeliversEachDisconnectExactlyOnce) {
     EXPECT_EQ(delivered, 2U);
 }
 
-// TransportBase queues two teardowns per slot within a callback (AR-17).
+// Within a callback, TransportBase queues up to twice as many teardowns as it
+// has slots (AR-17).
 TEST(FakeTcpTransportTest, TeardownQueueOverflowAborts) {
     FakeTcpTransport transport;
     const ConnectionId first = transport.connect();
