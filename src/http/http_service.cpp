@@ -115,8 +115,8 @@ constexpr std::size_t MAX_REASON_SIZE =
 
 // Reason phrases have to fit status_text because assign() cannot report
 // failure to the client.
-static_assert(MAX_REASON_SIZE <= HTTPResponse::STATUS_TEXT_CAPACITY,
-              "every reason phrase must fit HTTPResponse::status_text");
+static_assert(MAX_REASON_SIZE <= HttpResponse::STATUS_TEXT_CAPACITY,
+              "every reason phrase must fit HttpResponse::status_text");
 
 // Upper bound on distinct methods listed in a 405 Allow header. Covers the
 // standard method set; extra registrations past this are simply not listed.
@@ -126,13 +126,13 @@ constexpr std::size_t MAX_ALLOW_METHODS = 8;
 // storage.
 constexpr std::size_t ALLOW_BUFFER =
     MAX_ALLOW_METHODS * (RouteTable::METHOD_CAPACITY + 2);
-static_assert(ALLOW_BUFFER <= HTTPHeaders::MAX_HEADER_VALUE);
+static_assert(ALLOW_BUFFER <= HttpHeaders::MAX_HEADER_VALUE);
 
 // Build a fixed-buffer 405 response with Allow (NR-8; RFC 9110 §15.5.6,
 // §10.2.1).
-void make_method_not_allowed(HTTPResponse& response,
+void make_method_not_allowed(HttpResponse& response,
                              std::span<const std::string_view> methods) {
-    response.status_code = HTTPResponse::STATUS_METHOD_NOT_ALLOWED;
+    response.status_code = HttpResponse::STATUS_METHOD_NOT_ALLOWED;
     // The static_assert at the top of this file bounds every reason phrase
     // by STATUS_TEXT_CAPACITY, so no assign of one can truncate.
     static_cast<void>(response.status_text.assign(REASON_405));
@@ -159,7 +159,7 @@ void make_method_not_allowed(HTTPResponse& response,
 // Framing comes from the body mode. Handler framing headers are discarded.
 // Handler persistence headers are discarded when the service closes
 // (NR-2, NR-6).
-void put_handler_headers(HeadWriter& head, const HTTPResponse& response,
+void put_handler_headers(HeadWriter& head, const HttpResponse& response,
                          bool close_connection) {
     for (const auto& header : response.headers) {
         const std::string_view name = header.name.view();
@@ -180,7 +180,7 @@ void put_handler_headers(HeadWriter& head, const HTTPResponse& response,
 
 [[nodiscard]] ErrorInfo error_info(ParseResult error) {
     using S = HttpService::Statistics;
-    using R = HTTPResponse;
+    using R = HttpResponse;
     switch (error) {
         case ParseResult::PAYLOAD_TOO_LARGE:
             return {.code = R::STATUS_PAYLOAD_TOO_LARGE,
@@ -574,8 +574,8 @@ void HttpService::process(Conn& conn, ConnectionId id) {
     finalize_phase(conn, id);
 }
 
-HTTPRequestView HttpService::request_view(const Conn& conn, RequestId id) {
-    HTTPRequestView request;
+HttpRequestView HttpService::request_view(const Conn& conn, RequestId id) {
+    HttpRequestView request;
     request.method = conn.parser.method();
     request.uri = conn.parser.uri();
     request.version = conn.parser.version();
@@ -585,8 +585,8 @@ HTTPRequestView HttpService::request_view(const Conn& conn, RequestId id) {
     return request;
 }
 
-Disposition HttpService::invoke_handler(const HTTPRequestView& request,
-                                        HTTPResponse& response) {
+Disposition HttpService::invoke_handler(const HttpRequestView& request,
+                                        HttpResponse& response) {
     const auto* route = routes_.find_route(request.method, request.uri);
     if (route == nullptr && request.method == "HEAD") {
         // GET supplies a fallback handler for HEAD; begin_response suppresses
@@ -628,7 +628,7 @@ void HttpService::dispatch_request(Conn& conn, ConnectionId id) {
 
     // The response pool entry lasts only for the handler call, including a
     // deferral (AR-9).
-    HTTPResponse* response = pending_.claim(id);
+    HttpResponse* response = pending_.claim(id);
     if (response == nullptr) {
         // A response-object shortage must still produce an answer. It shares
         // the deferral-exhaustion counter (OR-1).
@@ -638,7 +638,7 @@ void HttpService::dispatch_request(Conn& conn, ConnectionId id) {
         return;
     }
 
-    const HTTPRequestView request = request_view(conn, request_id);
+    const HttpRequestView request = request_view(conn, request_id);
     const Disposition disposition = invoke_handler(request, *response);
 
     ResponseFiller inline_fill = nullptr;
@@ -694,10 +694,10 @@ void HttpService::dispatch_request(Conn& conn, ConnectionId id) {
 }
 
 void HttpService::complete_request(Conn& conn, RequestId id,
-                                   HTTPResponse& response) {
+                                   HttpResponse& response) {
     // The parser retains the request across a deferral, so framing reads the
     // original request.
-    const HTTPRequestView request = request_view(conn, id);
+    const HttpRequestView request = request_view(conn, id);
     const bool close_connection = !should_keep_alive(request, response, conn);
     if (close_connection) {
         conn.closing = true;
@@ -780,7 +780,7 @@ void HttpService::complete_deferred(Conn& conn, RequestId id,
         --deferred_count_;
     }
 
-    HTTPResponse* response = pending_.claim(id.connection);
+    HttpResponse* response = pending_.claim(id.connection);
     if (response == nullptr) {
         // A response-object shortage receives an error instead of leaving the
         // peer waiting.
@@ -815,7 +815,7 @@ void HttpService::complete_deferred(Conn& conn, RequestId id,
 // serialisation pass.
 std::optional<std::size_t> HttpService::serialize_head(
     std::span<std::uint8_t> head_buffer, const Conn& conn,
-    std::string_view version, const HTTPResponse& response,
+    std::string_view version, const HttpResponse& response,
     detail::Framing framing, bool close_connection) const {
     HeadWriter head{head_buffer};
 
@@ -876,7 +876,7 @@ std::optional<std::size_t> HttpService::serialize_head(
     return head.length();
 }
 
-void HttpService::begin_internal_error(Conn& conn, HTTPResponse& response) {
+void HttpService::begin_internal_error(Conn& conn, HttpResponse& response) {
     // The fixed 500 head reports response-capacity errors and closes the
     // connection (BR-13, BR-14).
     static constexpr std::string_view INTERNAL_ERROR =
@@ -898,8 +898,8 @@ void HttpService::begin_internal_error(Conn& conn, HTTPResponse& response) {
     ++stats_.responses_refused;
 }
 
-void HttpService::begin_response(Conn& conn, const HTTPRequestView& request,
-                                 HTTPResponse& response,
+void HttpService::begin_response(Conn& conn, const HttpRequestView& request,
+                                 HttpResponse& response,
                                  bool close_connection) {
     const std::string_view version =
         request.version.empty() ? detail::HTTP_VERSION_1_1 : request.version;
@@ -920,7 +920,7 @@ void HttpService::begin_response(Conn& conn, const HTTPRequestView& request,
     // An oversized copied body is rejected before the slot adopts it (AR-1,
     // BR-14).
     if (response.body_refused ||
-        (response.body_mode == HTTPResponse::BodyMode::BUFFERED &&
+        (response.body_mode == HttpResponse::BodyMode::BUFFERED &&
          response.body.size() > Limits::MAX_BUFFERED_BODY)) {
         begin_internal_error(conn, response);
         return;
@@ -969,7 +969,7 @@ void HttpService::begin_boundary_response(Conn& conn, std::uint16_t code,
         "the profile's HEAD_CAPACITY must hold the longest boundary head");
 
     // The head goes straight into the writer's buffer and the reason phrase is
-    // the body, so no HTTPResponse is built on the callback stack (AR-13).
+    // the body, so no HttpResponse is built on the callback stack (AR-13).
     HeadWriter head{conn.writer.head_buffer()};
     head.put(detail::HTTP_VERSION_1_1);
     head.put_char(' ');
@@ -1033,8 +1033,8 @@ void HttpService::pump(Conn& conn, ConnectionId id) {
     }
 }
 
-bool HttpService::should_keep_alive(const HTTPRequestView& request,
-                                    const HTTPResponse& response,
+bool HttpService::should_keep_alive(const HttpRequestView& request,
+                                    const HttpResponse& response,
                                     const Conn& conn) const {
     return detail::keep_alive_allowed(
         keep_alive_config_.enabled, request.headers->get("Connection"),

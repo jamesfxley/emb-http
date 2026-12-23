@@ -11,6 +11,33 @@ house_cxx_add_module_test(emb_http http
     LIBRARIES emb_http::testing emb_util::heap emb_util::testing
 )
 
+# Compile failures. The probe source builds normally here, so that it is known
+# to be sound. A refusal test builds it again with PROBE defined, which selects
+# one statement that must fail to compile for the reason EXPECT names.
+add_library(emb_http_http_refusal_probe OBJECT refusal_probe.cpp)
+target_link_libraries(emb_http_http_refusal_probe PRIVATE
+    emb_http_strict emb_http::http)
+
+function(emb_http_http_refusal NAME PROBE EXPECT)
+    house_cxx_add_refusal_test(${NAME} PACKAGE emb_http
+        SOURCE refusal_probe.cpp DEFINITIONS PROBE=${PROBE}
+        LIBRARIES emb_http::http EXPECT "${EXPECT}")
+endfunction()
+
+# GCC and Clang word the start of a deprecation differently and end it alike.
+emb_http_http_refusal(emb_http_refuses_former_headers_name 1
+    "is deprecated: use HttpHeaders")
+emb_http_http_refusal(emb_http_refuses_former_response_name 2
+    "is deprecated: use HttpResponse")
+emb_http_http_refusal(emb_http_refuses_former_request_view_name 3
+    "is deprecated: use HttpRequestView")
+emb_http_http_refusal(emb_http_former_headers_name_is_the_new_type 4
+    "HTTPHeaders is HttpHeaders")
+emb_http_http_refusal(emb_http_former_response_name_is_the_new_type 5
+    "HTTPResponse is HttpResponse")
+emb_http_http_refusal(emb_http_former_request_view_name_is_the_new_type 6
+    "HTTPRequestView is HttpRequestView")
+
 # The fixed parser corpus runs in CI. libFuzzer explores generated input for
 # the parser and service.
 house_cxx_add_fuzzer(emb_http_parser_fuzz
@@ -24,7 +51,7 @@ house_cxx_add_fuzzer(emb_http_service_fuzz
     LIBRARIES emb_http::http emb_http::testing
 )
 
-# An HTTPResponse is several KiB, and the receive callback can run on a
+# An HttpResponse is several KiB, and the receive callback can run on a
 # 2 KiB stack. GCC reports every frame of the service, so the check holds
 # whatever is inlined into what (AR-13).
 if(CMAKE_CXX_COMPILER_ID STREQUAL "GNU")

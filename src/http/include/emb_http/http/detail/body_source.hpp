@@ -18,11 +18,11 @@ namespace emb_http::detail {
 /// it.
 class BodySource {
    public:
-    using Mode = HTTPResponse::BodyMode;
-    using Generator = HTTPResponse::BodyGenerator;
+    using Mode = HttpResponse::BodyMode;
+    using Generator = HttpResponse::BodyGenerator;
 
     /// Adopt the body without copying its bytes (AR-2).
-    void adopt(HTTPResponse& response) noexcept {
+    void adopt(HttpResponse& response) noexcept {
         reset();
         mode_ = response.body_mode;
         streaming_ = response.is_chunked_body();
@@ -44,7 +44,7 @@ class BodySource {
     }
 
     /// Serve caller-owned bytes that outlive the response, without an
-    /// HTTPResponse (AR-13).
+    /// HttpResponse (AR-13).
     void adopt_static(std::span<const std::uint8_t> bytes) noexcept {
         reset();
         mode_ = Mode::STATIC_VIEW;

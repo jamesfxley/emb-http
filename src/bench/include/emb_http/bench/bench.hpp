@@ -80,15 +80,15 @@ class Bench {
     // present.
     static constexpr std::size_t SCRATCH_BYTES = 2048;
 
-    void handle_upload(const HTTPRequestView& req, HTTPResponse& res);
-    void handle_stats(HTTPResponse& res);
-    void handle_transport_stats(HTTPResponse& res);
-    void handle_stats_reset(HTTPResponse& res);
-    void handle_info(HTTPResponse& res);
-    void handle_limits(HTTPResponse& res);
-    void handle_heavy(const HTTPRequestView& req, HTTPResponse& res);
-    Disposition handle_heavy_deferred(const HTTPRequestView& req,
-                                      HTTPResponse& res);
+    void handle_upload(const HttpRequestView& req, HttpResponse& res);
+    void handle_stats(HttpResponse& res);
+    void handle_transport_stats(HttpResponse& res);
+    void handle_stats_reset(HttpResponse& res);
+    void handle_info(HttpResponse& res);
+    void handle_limits(HttpResponse& res);
+    void handle_heavy(const HttpRequestView& req, HttpResponse& res);
+    Disposition handle_heavy_deferred(const HttpRequestView& req,
+                                      HttpResponse& res);
 
     HttpService& service_;
     Platform& platform_;

@@ -20,8 +20,8 @@
 namespace {
 
 using emb_http::Disposition;
-using emb_http::HTTPRequestView;
-using emb_http::HTTPResponse;
+using emb_http::HttpRequestView;
+using emb_http::HttpResponse;
 using emb_http::HttpService;
 using emb_http::StaticBody;
 using emb_http::testing::FakeTcpTransport;
@@ -41,7 +41,7 @@ std::size_t stream_body(void* /*ctx*/, std::size_t offset,
 }
 
 // The static body keeps completion allocation-free (AR-9).
-void fill_deferred(void* /*ctx*/, HTTPResponse& res) {
+void fill_deferred(void* /*ctx*/, HttpResponse& res) {
     res.set_body_static(StaticBody::outliving_response("deferred"),
                         "text/plain");
 }
@@ -62,14 +62,14 @@ extern "C" int LLVMFuzzerTestOneInput(const std::uint8_t* data,
     // input.
     const bool routes_registered =
         service.add_route("GET", "/s",
-                          [](const HTTPRequestView&, HTTPResponse& res) {
+                          [](const HttpRequestView&, HttpResponse& res) {
                               res.set_body_static(
                                   StaticBody::outliving_response("static-body"),
                                   "text/plain");
                               return Disposition::COMPLETE;
                           }) &&
         service.add_route("GET", "/g",
-                          [](const HTTPRequestView&, HTTPResponse& res) {
+                          [](const HttpRequestView&, HttpResponse& res) {
                               res.set_body_generator(
                                   stream_body, nullptr,
                                   "application/octet-stream");
@@ -77,7 +77,7 @@ extern "C" int LLVMFuzzerTestOneInput(const std::uint8_t* data,
                           }) &&
         service.add_route(
             "POST", "/e",
-            [](const HTTPRequestView& req, HTTPResponse& res) {
+            [](const HttpRequestView& req, HttpResponse& res) {
                 res.set_body(std::string(req.body.begin(), req.body.end()));
                 return Disposition::COMPLETE;
             }) &&
@@ -85,7 +85,7 @@ extern "C" int LLVMFuzzerTestOneInput(const std::uint8_t* data,
         // stale completion (AR-9).
         service.add_route(
             "GET", "/d",
-            [&deferred](const HTTPRequestView& req, HTTPResponse&) {
+            [&deferred](const HttpRequestView& req, HttpResponse&) {
                 deferred.push_back(req.request);
                 return Disposition::PENDING;
             });

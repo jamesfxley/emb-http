@@ -2,7 +2,7 @@
 #pragma once
 
 /// \file headers.hpp
-/// HTTPHeaders, the fixed-capacity header collection (BR-2, BR-3, BR-7).
+/// HttpHeaders, the fixed-capacity header collection (BR-2, BR-3, BR-7).
 
 #include <array>
 #include <cstddef>
@@ -17,7 +17,7 @@ namespace emb_http {
 
 /// Storage for HTTP headers with small-vector characteristics. The name/value
 /// caps are profile knobs carried by the config module.
-class HTTPHeaders {
+class HttpHeaders {
    private:
     static constexpr std::size_t INLINE_CAPACITY = 16;
 
@@ -156,5 +156,8 @@ class HTTPHeaders {
         return true;
     }
 };
+
+/// The former name of HttpHeaders.
+using HTTPHeaders [[deprecated("use HttpHeaders")]] = HttpHeaders;
 
 }  // namespace emb_http

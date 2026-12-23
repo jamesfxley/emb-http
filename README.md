@@ -51,7 +51,7 @@ An installed package is found with `find_package(emb_http CONFIG REQUIRED)`.
 auto server = std::make_unique<emb_http::HttpService>(make_transport());
 const bool routed = server->add_route(
     "GET", "/status",
-    [](const emb_http::HTTPRequestView&, emb_http::HTTPResponse& res) {
+    [](const emb_http::HttpRequestView&, emb_http::HttpResponse& res) {
         res.set_body("ok");
         return emb_http::Disposition::COMPLETE;
     });
@@ -78,7 +78,7 @@ server.start(80);
 
 | Target | Contents |
 |---|---|
-| `emb_http::http` | `HttpService` (routing, incremental parsing, streaming responses, keep-alive, timeouts, statistics) and the `HTTPRequestView`/`HTTPResponse` message types |
+| `emb_http::http` | `HttpService` (routing, incremental parsing, streaming responses, keep-alive, timeouts, statistics) and the `HttpRequestView`/`HttpResponse` message types |
 | `emb_http::tcp` | The `ITcpTransport` interface, connection IDs, slot table, timeout scheduler and `TransportBase`, the base class for transport adapters |
 | `emb_http::config` | The sizing profile, boundary limits and slot count. Carries the profile selection as a usage requirement, so a consumer is compiled against the same layout it links |
 | `emb_http::util` | `TxRing`, the header-only transmit ring. `FixedString` and the byte accessors are emb-util's |

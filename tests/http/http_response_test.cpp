@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-// HTTPResponse body storage and reset (AR-1, BR-14).
+// HttpResponse body storage and reset (AR-1, BR-14).
 #include <concepts>
 #include <cstddef>
 #include <cstdint>
@@ -21,13 +21,13 @@
 // otherwise cause duplicate symbols.
 #include "emb_util/testing/allocation_operators.ipp"  // IWYU pragma: keep, it defines the replaced operators
 
-using emb_http::HTTPResponse;
+using emb_http::HttpResponse;
 
-using emb_http::HTTPHeaders;
+using emb_http::HttpHeaders;
 using emb_http::StaticBody;
 
 TEST(HttpResponseTest, SetsBodyAndContentTypeFromString) {
-    HTTPResponse response;
+    HttpResponse response;
     response.set_body("payload", "text/plain");
 
     ASSERT_EQ(response.body.size(), 7U);
@@ -37,7 +37,7 @@ TEST(HttpResponseTest, SetsBodyAndContentTypeFromString) {
 }
 
 TEST(HttpResponseTest, SetsBinaryBodyAndContentType) {
-    HTTPResponse response;
+    HttpResponse response;
     std::vector<std::uint8_t> bytes{1, 2, 3, 4};
     response.set_body(bytes, "application/octet-stream");
 
@@ -50,23 +50,23 @@ TEST(HttpResponseTest, SetsBinaryBodyAndContentType) {
 TEST(HttpResponseTest, SetBodyOverTheCapAllocatesNothing) {
     constexpr std::size_t CAP =
         EMB_HTTP_ACTIVE_PROFILE::Limits::MAX_BUFFERED_BODY;
-    HTTPResponse res;
+    HttpResponse res;
     res.set_body(std::string(16, 'a'));
     const std::string over(CAP + 1, 'x');
-    HTTPResponse::BodyResult result{};
+    HttpResponse::BodyResult result{};
     {
         const emb_util::testing::AllocationGuard guard;
         result = res.set_body(over);
         EXPECT_EQ(emb_util::testing::AllocationGuard::count(), 0U);
     }
-    EXPECT_EQ(result, HTTPResponse::BodyResult::REFUSED);
+    EXPECT_EQ(result, HttpResponse::BodyResult::REFUSED);
     EXPECT_TRUE(res.body_refused);
     EXPECT_EQ(res.body.capacity(), 0U);
 
     const std::vector<std::uint8_t> bytes(CAP + 1, 0x55);
-    HTTPResponse binary;
+    HttpResponse binary;
     EXPECT_EQ(binary.set_body(std::span<const std::uint8_t>(bytes)),
-              HTTPResponse::BodyResult::REFUSED);
+              HttpResponse::BodyResult::REFUSED);
     EXPECT_TRUE(binary.body_refused);
     EXPECT_EQ(binary.body.capacity(), 0U);
 }
@@ -74,7 +74,7 @@ TEST(HttpResponseTest, SetBodyOverTheCapAllocatesNothing) {
 TEST(HttpResponseTest, SetBodyAtTheCapIsCopiedAndClearsARefusal) {
     constexpr std::size_t CAP =
         EMB_HTTP_ACTIVE_PROFILE::Limits::MAX_BUFFERED_BODY;
-    HTTPResponse res;
+    HttpResponse res;
     res.set_body(std::string(CAP + 1, 'x'));
     ASSERT_TRUE(res.body_refused);
     res.set_body(std::string(CAP, 'x'));
@@ -85,16 +85,16 @@ TEST(HttpResponseTest, SetBodyAtTheCapIsCopiedAndClearsARefusal) {
 // The result distinguishes body rejection from a missing Content-Type
 // (BR-14).
 TEST(HttpResponseTest, SetBodyReportsWhatItDid) {
-    HTTPResponse res;
-    EXPECT_EQ(res.set_body("ok"), HTTPResponse::BodyResult::SET);
-    const std::string long_type(HTTPHeaders::MAX_HEADER_VALUE + 1, 't');
+    HttpResponse res;
+    EXPECT_EQ(res.set_body("ok"), HttpResponse::BodyResult::SET);
+    const std::string long_type(HttpHeaders::MAX_HEADER_VALUE + 1, 't');
     EXPECT_EQ(res.set_body("ok", long_type),
-              HTTPResponse::BodyResult::CONTENT_TYPE_DROPPED);
+              HttpResponse::BodyResult::CONTENT_TYPE_DROPPED);
     EXPECT_EQ(res.body.size(), 2U);
 }
 
 TEST(HttpResponseTest, ResetReleasesTheBodyBufferInsteadOfKeepingCapacity) {
-    HTTPResponse response;
+    HttpResponse response;
     response.reserve_body(4096);
     ASSERT_GE(response.body.capacity(), 4096U);
 
@@ -123,8 +123,8 @@ TEST(HttpResponseTest, ARequestViewCannotBecomeAStaticBody) {
 }
 
 TEST(HttpResponseTest, ResetRestoresEveryFieldToItsDefault) {
-    HTTPResponse response;
-    response.status_code = HTTPResponse::STATUS_NOT_FOUND;
+    HttpResponse response;
+    response.status_code = HttpResponse::STATUS_NOT_FOUND;
     ASSERT_TRUE(response.status_text.assign("Not Found"));
     response.headers.set("X-Trace", "abc");
     response.set_body_static(StaticBody::outliving_response("cached"),
@@ -132,10 +132,10 @@ TEST(HttpResponseTest, ResetRestoresEveryFieldToItsDefault) {
 
     response.reset();
 
-    EXPECT_EQ(response.status_code, HTTPResponse::STATUS_OK);
+    EXPECT_EQ(response.status_code, HttpResponse::STATUS_OK);
     EXPECT_EQ(response.status_text.view(), "OK");
     EXPECT_EQ(response.headers.size(), 0U);
-    EXPECT_EQ(response.body_mode, HTTPResponse::BodyMode::BUFFERED);
+    EXPECT_EQ(response.body_mode, HttpResponse::BodyMode::BUFFERED);
     EXPECT_TRUE(response.static_body.empty());
     EXPECT_EQ(response.generator, nullptr);
     EXPECT_EQ(response.generator_ctx, nullptr);

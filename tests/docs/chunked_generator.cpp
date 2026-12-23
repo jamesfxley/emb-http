@@ -13,7 +13,7 @@ struct PatternState {
 std::size_t pattern_until_done(void* ctx, std::size_t offset,
                                std::span<std::uint8_t> out);
 
-void chunked_generator(emb_http::HTTPResponse& res, PatternState& state) {
+void chunked_generator(emb_http::HttpResponse& res, PatternState& state) {
 #include "chunked_generator.inc"
 }
 }  // namespace doc_examples

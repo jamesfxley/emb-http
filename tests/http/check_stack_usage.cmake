@@ -30,7 +30,7 @@ endforeach()
 
 if(OVER)
     message(FATAL_ERROR
-        "frames over ${LIMIT} B in ${REPORT}; an HTTPResponse is several KiB "
+        "frames over ${LIMIT} B in ${REPORT}; an HttpResponse is several KiB "
         "and must not be built on the callback stack:\n${OVER}")
 endif()
 message(STATUS "${COUNT} functions, none over ${LIMIT} B")

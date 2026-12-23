@@ -84,8 +84,8 @@ int main() {
 
     const bool routed = service->add_route(
         "GET", "/probe",
-        [](const emb_http::HTTPRequestView& request,
-           emb_http::HTTPResponse& response) {
+        [](const emb_http::HttpRequestView& request,
+           emb_http::HttpResponse& response) {
             if (request.uri.empty()) {
                 response.set_body_static(
                     emb_http::StaticBody::outliving_response(STATIC_BODY));
@@ -101,7 +101,7 @@ int main() {
     transport.turn(emb_util::as_bytes(REQUEST));
     const bool completed = service->respond(
         emb_http::RequestId{},
-        [](void* /*ctx*/, emb_http::HTTPResponse& response) {
+        [](void* /*ctx*/, emb_http::HttpResponse& response) {
             static_cast<void>(response.set_body("late"));
         },
         nullptr);

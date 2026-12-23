@@ -84,7 +84,7 @@ class ResponseWriter {
 
     /// Start emitting a response whose head occupies the first `head_len` bytes
     /// of head_buffer(). Takes the body over from the handler's response.
-    void begin(std::size_t head_len, HTTPResponse& response,
+    void begin(std::size_t head_len, HttpResponse& response,
                Framing framing) noexcept {
         head_len_ = head_len;
         head_sent_ = 0;
@@ -93,7 +93,7 @@ class ResponseWriter {
     }
 
     /// Start emitting a response whose body is caller-owned bytes that outlive
-    /// it, sized by Content-Length. Needs no HTTPResponse, so a boundary
+    /// it, sized by Content-Length. Needs no HttpResponse, so a boundary
     /// response builds none (AR-13).
     void begin(std::size_t head_len,
                std::span<const std::uint8_t> static_body) noexcept {

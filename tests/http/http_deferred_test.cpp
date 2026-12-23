@@ -13,8 +13,8 @@
 #include "emb_http/testing/service_harness.hpp"
 
 using emb_http::Disposition;
-using emb_http::HTTPRequestView;
-using emb_http::HTTPResponse;
+using emb_http::HttpRequestView;
+using emb_http::HttpResponse;
 using emb_http::HttpService;
 using emb_http::RequestId;
 using Harness = emb_http::testing::ServiceHarness;
@@ -35,14 +35,14 @@ struct Deferrer {
     std::string body = "late";
     int fills = 0;
 
-    static void fill(void* ctx, HTTPResponse& response) {
+    static void fill(void* ctx, HttpResponse& response) {
         auto* self = static_cast<Deferrer*>(ctx);
         ++self->fills;
         response.set_body(self->body, "text/plain");
     }
 
     HttpService::RequestHandler handler() {
-        return [this](const HTTPRequestView& request, HTTPResponse&) {
+        return [this](const HttpRequestView& request, HttpResponse&) {
             uri_at_dispatch = std::string(request.uri);
             parked.push_back(request.request);
             return Disposition::PENDING;
@@ -59,7 +59,7 @@ struct DeferHarness {
         EXPECT_TRUE(
             harness.service->add_route("GET", "/defer", deferrer.handler()));
         EXPECT_TRUE(harness.service->add_route(
-            "GET", "/now", [](const HTTPRequestView&, HTTPResponse& res) {
+            "GET", "/now", [](const HttpRequestView&, HttpResponse& res) {
                 res.set_body("now", "text/plain");
                 return Disposition::COMPLETE;
             }));
@@ -377,7 +377,7 @@ TEST(DeferredTest, HandlerRespondingInlineIsCompletedRatherThanParked) {
     // An async completion source can finish synchronously inside the handler.
     ASSERT_TRUE(harness.service->add_route(
         "GET", "/inline",
-        [&harness, &deferrer](const HTTPRequestView& request, HTTPResponse&) {
+        [&harness, &deferrer](const HttpRequestView& request, HttpResponse&) {
             deferrer.body = "inline";
             harness.service->respond(request.request, &Deferrer::fill,
                                      &deferrer);
@@ -470,7 +470,7 @@ TEST(PendingPoolTest, ReleaseDropsTheBodyBufferRatherThanHoldingIt) {
     emb_http::detail::PendingPool<2> pool;
     const ConnectionId id = ConnectionId::make(1, 1);
 
-    HTTPResponse* entry = pool.claim(id);
+    HttpResponse* entry = pool.claim(id);
     ASSERT_NE(entry, nullptr);
     entry->reserve_body(4096);
     ASSERT_GE(entry->body.capacity(), 4096U);

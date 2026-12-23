@@ -54,7 +54,7 @@ struct RequestId {
 /// request resolution for PENDING.
 /// Anything needed beyond that lifetime must be copied. Never use a request
 /// view as a static response body.
-struct HTTPRequestView {
+struct HttpRequestView {
     /// Request method token, e.g. "GET".
     std::string_view method;
     /// Request target as received, undecoded.
@@ -62,13 +62,16 @@ struct HTTPRequestView {
     /// HTTP-version token, e.g. "HTTP/1.1".
     std::string_view version;
     /// Parser-owned headers, or nullptr for a synthetic error request.
-    const HTTPHeaders* headers = nullptr;
+    const HttpHeaders* headers = nullptr;
     /// Buffered body, valid until handler return or deferred resolution.
     std::span<const std::uint8_t> body;
     /// A value retained for deferred completion, inert after disconnect or
     /// the next request (AR-9, AR-4).
     RequestId request;
 };
+
+/// The former name of HttpRequestView.
+using HTTPRequestView [[deprecated("use HttpRequestView")]] = HttpRequestView;
 
 /// Caller-declared storage that outlives the response. Spans and string views
 /// do not convert implicitly.
@@ -115,7 +118,7 @@ class StaticBody {
 
 /// A response with copied, static or generated body storage (AR-2, AR-5).
 /// A copied body over MAX_BUFFERED_BODY receives a fixed 500 (BR-14).
-struct HTTPResponse {
+struct HttpResponse {
     /// 200. The default status.
     static constexpr std::uint16_t STATUS_OK = 200U;
     /// 400, for a malformed request line, header or chunk framing.
@@ -166,7 +169,7 @@ struct HTTPResponse {
         emb_util::FixedString<STATUS_TEXT_CAPACITY + 1>::truncated("OK");
     /// Response headers. Content-Length and Transfer-Encoding are set by the
     /// service from the body mode, not here.
-    HTTPHeaders headers{};
+    HttpHeaders headers{};
 
     /// Which of the three body sources below is live.
     BodyMode body_mode = BodyMode::BUFFERED;
@@ -325,13 +328,16 @@ struct HTTPResponse {
     }
 };
 
+/// The former name of HttpResponse.
+using HTTPResponse [[deprecated("use HttpResponse")]] = HttpResponse;
+
 /// Fills a live deferred response on the transport context without storing an
 /// allocating closure (AR-9, AR-1).
-using ResponseFiller = void (*)(void* ctx, HTTPResponse& response);
+using ResponseFiller = void (*)(void* ctx, HttpResponse& response);
 
 /// A route handler shared by the service and route table (AR-9).
 /// See HttpService::RequestHandler for argument lifetimes.
 using RequestHandler =
-    std::function<Disposition(const HTTPRequestView&, HTTPResponse&)>;
+    std::function<Disposition(const HttpRequestView&, HttpResponse&)>;
 
 }  // namespace emb_http

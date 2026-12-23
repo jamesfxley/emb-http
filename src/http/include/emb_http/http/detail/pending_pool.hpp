@@ -3,7 +3,7 @@
 
 /// \file pending_pool.hpp
 /// Stable response entries lent for one dispatch or completion (AR-9, BR-12).
-/// HTTPHeaders is too large for the callback stack. FlatMap keeps lent
+/// HttpHeaders is too large for the callback stack. FlatMap keeps lent
 /// entries stationary across unrelated releases.
 
 #include <cstddef>
@@ -25,12 +25,12 @@ class PendingPool {
     /// Return a reset entry for id, or nullptr when full (BR-12, 503). A
     /// repeated claim is a caller error and resets the existing entry rather
     /// than stranding it.
-    [[nodiscard]] HTTPResponse* claim(ConnectionId id) {
+    [[nodiscard]] HttpResponse* claim(ConnectionId id) {
         if (!id.valid()) {
             return nullptr;
         }
-        // In-place construction avoids passing a large HTTPResponse by value.
-        HTTPResponse* response = entries_.try_emplace(id);
+        // In-place construction avoids passing a large HttpResponse by value.
+        HttpResponse* response = entries_.try_emplace(id);
         if (response == nullptr) {
             return nullptr;
         }
@@ -40,7 +40,7 @@ class PendingPool {
 
     /// Returns the entry keyed by the complete connection id, or nullptr
     /// (AR-4).
-    [[nodiscard]] HTTPResponse* find(ConnectionId id) {
+    [[nodiscard]] HttpResponse* find(ConnectionId id) {
         if (!id.valid()) {
             return nullptr;
         }
@@ -64,7 +64,7 @@ class PendingPool {
     [[nodiscard]] bool full() const noexcept { return entries_.full(); }
 
    private:
-    emb_util::FlatMap<ConnectionId, HTTPResponse, Capacity> entries_;
+    emb_util::FlatMap<ConnectionId, HttpResponse, Capacity> entries_;
 };
 
 }  // namespace emb_http::detail

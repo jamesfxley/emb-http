@@ -8,9 +8,9 @@
 
 namespace emb_http::detail {
 
-inline Disposition default_welcome_handler(const HTTPRequestView& /*request*/,
-                                           HTTPResponse& res) {
-    res.status_code = HTTPResponse::STATUS_OK;
+inline Disposition default_welcome_handler(const HttpRequestView& /*request*/,
+                                           HttpResponse& res) {
+    res.status_code = HttpResponse::STATUS_OK;
     // A literal well inside STATUS_TEXT_CAPACITY: cannot truncate.
     static_cast<void>(res.status_text.assign("OK"));
     res.set_body_static(StaticBody::outliving_response("Welcome to emb-http"),
@@ -18,9 +18,9 @@ inline Disposition default_welcome_handler(const HTTPRequestView& /*request*/,
     return Disposition::COMPLETE;
 }
 
-inline Disposition default_not_found_handler(const HTTPRequestView& /*request*/,
-                                             HTTPResponse& res) {
-    res.status_code = HTTPResponse::STATUS_NOT_FOUND;
+inline Disposition default_not_found_handler(const HttpRequestView& /*request*/,
+                                             HttpResponse& res) {
+    res.status_code = HttpResponse::STATUS_NOT_FOUND;
     // The literal fits STATUS_TEXT_CAPACITY, so assign() cannot truncate.
     static_cast<void>(res.status_text.assign("Not Found"));
     res.set_body_static(StaticBody::outliving_response("404 - Not Found"),

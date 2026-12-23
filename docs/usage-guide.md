@@ -17,7 +17,7 @@ covers build inputs.
 auto server = std::make_unique<emb_http::HttpService>(make_transport());
 const bool routed = server->add_route(
     "GET", "/status",
-    [](const emb_http::HTTPRequestView&, emb_http::HTTPResponse& res) {
+    [](const emb_http::HttpRequestView&, emb_http::HttpResponse& res) {
         res.set_body("ok");
         return emb_http::Disposition::COMPLETE;
     });
@@ -52,11 +52,11 @@ explicit `HEAD` route overrides that fallback. Registering a method and
 pattern again replaces the handler. Exact matches take precedence over
 wildcard matches.
 
-A handler reads `HTTPRequestView` and fills `HTTPResponse`. It returns
+A handler reads `HttpRequestView` and fills `HttpResponse`. It returns
 `COMPLETE` to send now or `PENDING` to resolve later.
 
 Request views last until handler return for `COMPLETE` or request resolution
-for `PENDING`. The pooled `HTTPResponse&` lasts only for the call. A deferring
+for `PENDING`. The pooled `HttpResponse&` lasts only for the call. A deferring
 handler must not keep it.
 
 Handlers run on the transport's context, inside its callbacks. Keep them short
@@ -71,15 +71,15 @@ later:
 ```cpp
 // Fills the response at completion time. A plain function pointer plus ctx,
 // A capturing lambda cannot convert to ResponseFiller.
-void fill_reading(void* ctx, emb_http::HTTPResponse& res) {
+void fill_reading(void* ctx, emb_http::HttpResponse& res) {
     res.set_body(static_cast<Reading*>(ctx)->json(), "application/json");
 }
 
 void serve_readings(emb_http::HttpService& server, Reading& reading) {
     const bool routed = server.add_route(
         "GET", "/reading",
-        [&reading](const emb_http::HTTPRequestView& req,
-                   emb_http::HTTPResponse&) {
+        [&reading](const emb_http::HttpRequestView& req,
+                   emb_http::HttpResponse&) {
             reading.pending = req.request;  // keep only this
             reading.start();
             return emb_http::Disposition::PENDING;
@@ -94,7 +94,7 @@ void reading_ready(emb_http::HttpService& server, Reading& reading) {
 }
 ```
 
-Retain `req.request` for completion. Do not retain `HTTPResponse&`: its pool
+Retain `req.request` for completion. Do not retain `HttpResponse&`: its pool
 entry is reused when the handler returns. The service invokes the filler
 against a valid response only while the request is live. A `PENDING` handler
 should write nothing to the response; its contents are discarded.
@@ -151,7 +151,7 @@ std::size_t pattern(void* /*context*/, std::size_t offset, std::span<std::uint8_
     }
     return out.size();
 }
-void serve_pattern(emb_http::HTTPResponse& res) {
+void serve_pattern(emb_http::HttpResponse& res) {
     res.set_body_generator(pattern, nullptr, std::size_t{256} * 1024,
                            "application/octet-stream");
 }

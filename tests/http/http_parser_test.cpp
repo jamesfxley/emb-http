@@ -174,8 +174,8 @@ TEST(HttpParserTest, TrimsHeaderOptionalWhitespace) {
 
 TEST(HttpParserTest, AFullLengthHeaderValueIsAcceptedAndStoredWhole) {
     HttpParser<> parser;
-    const std::string name(emb_http::HTTPHeaders::MAX_HEADER_NAME, 'N');
-    const std::string value(emb_http::HTTPHeaders::MAX_HEADER_VALUE, 'v');
+    const std::string name(emb_http::HttpHeaders::MAX_HEADER_NAME, 'N');
+    const std::string value(emb_http::HttpHeaders::MAX_HEADER_VALUE, 'v');
     const std::string request =
         "GET / HTTP/1.1\r\nHost: x\r\n" + name + ": " + value + "\r\n\r\n";
 
@@ -188,8 +188,8 @@ TEST(HttpParserTest, AFullLengthHeaderValueIsAcceptedAndStoredWhole) {
 
 TEST(HttpParserTest, AHeaderValueOneOverTheCapIsRejected) {
     HttpParser<> parser;
-    const std::string name(emb_http::HTTPHeaders::MAX_HEADER_NAME, 'N');
-    const std::string value(emb_http::HTTPHeaders::MAX_HEADER_VALUE + 1, 'v');
+    const std::string name(emb_http::HttpHeaders::MAX_HEADER_NAME, 'N');
+    const std::string value(emb_http::HttpHeaders::MAX_HEADER_VALUE + 1, 'v');
     const std::string request =
         "GET / HTTP/1.1\r\nHost: x\r\n" + name + ": " + value + "\r\n\r\n";
 
@@ -496,7 +496,7 @@ TEST(HttpParserConformanceTest, RepeatedHeaderFieldsCombineAsList) {
 
 // Combining individually valid values must fail whole on overflow (NR-10).
 TEST(HttpParserConformanceTest, RepeatedHeaderValueOverflowIs431) {
-    const std::string first(emb_http::HTTPHeaders::MAX_HEADER_VALUE - 4, 'a');
+    const std::string first(emb_http::HttpHeaders::MAX_HEADER_VALUE - 4, 'a');
     const std::string request =
         "GET / HTTP/1.1\r\nHost: h\r\nX: " + first + "\r\nX: bbbb\r\n\r\n";
     EXPECT_EQ(verdict<DefaultHttpLimits>(request),
