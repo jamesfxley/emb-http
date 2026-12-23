@@ -9,8 +9,8 @@
 #include "emb_http/http/route_table.hpp"
 
 using emb_http::Disposition;
-using emb_http::HTTPRequestView;
-using emb_http::HTTPResponse;
+using emb_http::HttpRequestView;
+using emb_http::HttpResponse;
 using emb_http::RouteTable;
 
 TEST(RouteTableTest, FindsExactAndWildcardMatches) {
@@ -19,18 +19,18 @@ TEST(RouteTableTest, FindsExactAndWildcardMatches) {
     bool wildcard_called = false;
 
     EXPECT_TRUE(routes.add_route("GET", "/status",
-                                 [&](const HTTPRequestView&, HTTPResponse&) {
+                                 [&](const HttpRequestView&, HttpResponse&) {
                                      exact_called = true;
                                      return Disposition::COMPLETE;
                                  }));
     EXPECT_TRUE(routes.add_route("*", "/metrics/*",
-                                 [&](const HTTPRequestView&, HTTPResponse&) {
+                                 [&](const HttpRequestView&, HttpResponse&) {
                                      wildcard_called = true;
                                      return Disposition::COMPLETE;
                                  }));
 
-    const HTTPRequestView dummy_request{};
-    HTTPResponse response{};
+    const HttpRequestView dummy_request{};
+    HttpResponse response{};
 
     const auto* exact = routes.find_route("GET", "/status");
     ASSERT_NE(exact, nullptr);
@@ -50,7 +50,7 @@ TEST(RouteTableTest, MethodWildcardMatchesAnyVerb) {
     bool invoked = false;
 
     EXPECT_TRUE(routes.add_route("*", "/status*",
-                                 [&](const HTTPRequestView&, HTTPResponse&) {
+                                 [&](const HttpRequestView&, HttpResponse&) {
                                      invoked = true;
                                      return Disposition::COMPLETE;
                                  }));
@@ -61,9 +61,9 @@ TEST(RouteTableTest, MethodWildcardMatchesAnyVerb) {
     const auto* route = routes.find_route("PATCH", "/status/detail");
     ASSERT_NE(route, nullptr);
 
-    HTTPRequestView request{};
+    HttpRequestView request{};
     request.uri = "/status/detail";
-    HTTPResponse response{};
+    HttpResponse response{};
     route->handler(request, response);
 
     EXPECT_TRUE(invoked);
@@ -74,7 +74,7 @@ TEST(RouteTableTest, MethodComparisonIsCaseInsensitive) {
     bool invoked = false;
 
     EXPECT_TRUE(routes.add_route("gEt", "/wild/*",
-                                 [&](const HTTPRequestView&, HTTPResponse&) {
+                                 [&](const HttpRequestView&, HttpResponse&) {
                                      invoked = true;
                                      return Disposition::COMPLETE;
                                  }));
@@ -82,9 +82,9 @@ TEST(RouteTableTest, MethodComparisonIsCaseInsensitive) {
     const auto* route = routes.find_route("GET", "/wild/path");
     ASSERT_NE(route, nullptr);
 
-    HTTPRequestView request{};
+    HttpRequestView request{};
     request.uri = "/wild/path";
-    HTTPResponse response{};
+    HttpResponse response{};
     route->handler(request, response);
 
     EXPECT_TRUE(invoked);
@@ -93,7 +93,7 @@ TEST(RouteTableTest, MethodComparisonIsCaseInsensitive) {
 TEST(RouteTableTest, MethodComparisonRejectsDifferentMethods) {
     RouteTable routes;
     EXPECT_TRUE(routes.add_route("PUT", "/wild/*",
-                                 [](const HTTPRequestView&, HTTPResponse&) {
+                                 [](const HttpRequestView&, HttpResponse&) {
                                      return Disposition::COMPLETE;
                                  }));
 
@@ -104,20 +104,20 @@ TEST(RouteTableTest, ReRegistrationReplacesHandler) {
     RouteTable routes;
     int which = 0;
     EXPECT_TRUE(routes.add_route("GET", "/x",
-                                 [&](const HTTPRequestView&, HTTPResponse&) {
+                                 [&](const HttpRequestView&, HttpResponse&) {
                                      which = 1;
                                      return Disposition::COMPLETE;
                                  }));
     EXPECT_TRUE(routes.add_route("GET", "/x",
-                                 [&](const HTTPRequestView&, HTTPResponse&) {
+                                 [&](const HttpRequestView&, HttpResponse&) {
                                      which = 2;
                                      return Disposition::COMPLETE;
                                  }));
 
     const auto* route = routes.find_route("GET", "/x");
     ASSERT_NE(route, nullptr);
-    const HTTPRequestView request{};
-    HTTPResponse response{};
+    const HttpRequestView request{};
+    HttpResponse response{};
     route->handler(request, response);
     EXPECT_EQ(which, 2);
 }
@@ -127,20 +127,20 @@ TEST(RouteTableTest, ExactMatchWinsOverWildcard) {
     bool exact_called = false;
     bool wildcard_called = false;
     EXPECT_TRUE(routes.add_route("GET", "/api/*",
-                                 [&](const HTTPRequestView&, HTTPResponse&) {
+                                 [&](const HttpRequestView&, HttpResponse&) {
                                      wildcard_called = true;
                                      return Disposition::COMPLETE;
                                  }));
     EXPECT_TRUE(routes.add_route("GET", "/api/v1",
-                                 [&](const HTTPRequestView&, HTTPResponse&) {
+                                 [&](const HttpRequestView&, HttpResponse&) {
                                      exact_called = true;
                                      return Disposition::COMPLETE;
                                  }));
 
     const auto* route = routes.find_route("GET", "/api/v1");
     ASSERT_NE(route, nullptr);
-    const HTTPRequestView request{};
-    HTTPResponse response{};
+    const HttpRequestView request{};
+    HttpResponse response{};
     route->handler(request, response);
     EXPECT_TRUE(exact_called);
     EXPECT_FALSE(wildcard_called);
@@ -156,7 +156,7 @@ TEST(RouteTableTest, StoresAMethodOfExactlyMethodCapacityCharacters) {
     const std::string method(RouteTable::METHOD_CAPACITY, 'M');
 
     EXPECT_TRUE(routes.add_route(method, "/long-method",
-                                 [](const HTTPRequestView&, HTTPResponse&) {
+                                 [](const HttpRequestView&, HttpResponse&) {
                                      return Disposition::COMPLETE;
                                  }));
     EXPECT_NE(routes.find_route(method, "/long-method"), nullptr);
@@ -164,7 +164,7 @@ TEST(RouteTableTest, StoresAMethodOfExactlyMethodCapacityCharacters) {
     // Truncation could route the shorter token by accident.
     const std::string too_long(RouteTable::METHOD_CAPACITY + 1, 'M');
     EXPECT_FALSE(routes.add_route(too_long, "/too-long",
-                                  [](const HTTPRequestView&, HTTPResponse&) {
+                                  [](const HttpRequestView&, HttpResponse&) {
                                       return Disposition::COMPLETE;
                                   }));
     EXPECT_EQ(routes.find_route(too_long, "/too-long"), nullptr);
@@ -174,7 +174,7 @@ TEST(RouteTableTest, RejectsAnOverlongPattern) {
     // A truncated pattern could route another URI (AR-17). The table stores
     // patterns of up to 128 characters.
     RouteTable routes;
-    const auto handler = [](const HTTPRequestView&, HTTPResponse&) {
+    const auto handler = [](const HttpRequestView&, HttpResponse&) {
         return Disposition::COMPLETE;
     };
     const std::string longest = "/" + std::string(127, 'u');

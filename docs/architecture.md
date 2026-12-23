@@ -22,7 +22,7 @@ This guide describes the implementation. Requirement tags refer to the
    └──────────────────────────────────────┘
 
    Bench                     src/bench/     benchmark routes on an HttpService;
-                                            an adapter supplies a Platform
+                                            an adapter supplies an IPlatform
 
    src/config/   sizing profile, boundary limits, slot count  (every sizing layer)
    src/util/     TxRing  (FixedString and as_bytes are emb-util's)
@@ -186,15 +186,15 @@ growth is measured outside the service, with emb-util's `HeapWatermark`
 ## Bench library
 
 `src/bench/` registers the benchmark routes on an `HttpService` (AR-14). It
-reaches the platform only through the abstract `bench::Platform`: uptime, a CPU
-burn, the counter reset, the build identity, post-init heap growth, receive
+reaches the platform only through the abstract `bench::IPlatform`: uptime, a
+CPU burn, the counter reset, the build identity, post-init heap growth, receive
 and lock-hold timing and the failed-allocation count are required, and free
 heap, the pools, the `tcp` counters, the connection capacity and the
 retransmission timeout are optional. A route writes an optional field only when
 the platform supplies it, through `detail::JsonWriter`, a fixed-buffer writer
-that allocates nothing and marks the document failed when it overflows.
-`Bench` holds one scratch buffer for all routes, which is safe because
-handlers run one at a time on the transport's context.
+that allocates nothing and marks the document failed when it overflows. `Bench`
+holds one scratch buffer for all routes, which is safe because handlers run one
+at a time on the transport's context.
 
 `/heavy-deferred/<ms>` records the request's `RequestId` and duration in a
 table of `MAX_PENDING` entries and returns `Disposition::PENDING`. The

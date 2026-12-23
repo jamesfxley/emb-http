@@ -8,17 +8,17 @@
 
 #include "emb_http/http/headers.hpp"
 
-using emb_http::HTTPHeaders;
+using emb_http::HttpHeaders;
 
 TEST(HttpHeadersTest, StoresAndOverridesCaseInsensitively) {
-    HTTPHeaders headers;
-    headers.set("Content-Type", "text/plain");
-    headers.set("content-length", "42");
+    HttpHeaders headers;
+    EXPECT_TRUE(headers.set("Content-Type", "text/plain"));
+    EXPECT_TRUE(headers.set("content-length", "42"));
 
     EXPECT_TRUE(headers.has("CONTENT-TYPE"));
     EXPECT_EQ(headers.get("content-length"), "42");
 
-    headers.set("Content-Length", "7");
+    EXPECT_TRUE(headers.set("Content-Length", "7"));
     EXPECT_EQ(headers.get("CONTENT-LENGTH"), "7");
 
     headers.clear();
@@ -27,7 +27,7 @@ TEST(HttpHeadersTest, StoresAndOverridesCaseInsensitively) {
 }
 
 TEST(HttpHeadersTest, AddCombinesRepeatedNamesAsList) {
-    HTTPHeaders headers;
+    HttpHeaders headers;
     EXPECT_TRUE(headers.add("Accept", "text/html"));
     EXPECT_TRUE(headers.add("accept", "text/plain"));
     EXPECT_EQ(headers.get("Accept"), "text/html, text/plain");
@@ -39,8 +39,8 @@ TEST(HttpHeadersTest, AddCombinesRepeatedNamesAsList) {
 }
 
 TEST(HttpHeadersTest, AddFailsWholeWhenCombinedValueOverflows) {
-    HTTPHeaders headers;
-    const std::string long_value(HTTPHeaders::MAX_HEADER_VALUE - 4, 'a');
+    HttpHeaders headers;
+    const std::string long_value(HttpHeaders::MAX_HEADER_VALUE - 4, 'a');
     ASSERT_TRUE(headers.add("X", long_value));
     // Overflow leaves the combined value unchanged (BR-7).
     EXPECT_FALSE(headers.add("X", "bbbb"));
@@ -48,9 +48,9 @@ TEST(HttpHeadersTest, AddFailsWholeWhenCombinedValueOverflows) {
 }
 
 TEST(HttpHeadersTest, StoresNameAndValueOfExactlyTheAdvertisedCap) {
-    HTTPHeaders headers;
-    const std::string name(HTTPHeaders::MAX_HEADER_NAME, 'n');
-    const std::string value(HTTPHeaders::MAX_HEADER_VALUE, 'v');
+    HttpHeaders headers;
+    const std::string name(HttpHeaders::MAX_HEADER_NAME, 'n');
+    const std::string value(HttpHeaders::MAX_HEADER_VALUE, 'v');
 
     EXPECT_TRUE(headers.set(name, value));
     EXPECT_EQ(headers.get(name), value);
@@ -59,9 +59,9 @@ TEST(HttpHeadersTest, StoresNameAndValueOfExactlyTheAdvertisedCap) {
 
 TEST(HttpHeadersTest, RejectsOverlongNameOrValueWithoutStoringAnything) {
     // A rejected store must leave no truncated entry (BR-7).
-    HTTPHeaders headers;
-    const std::string long_name(HTTPHeaders::MAX_HEADER_NAME + 1, 'n');
-    const std::string long_value(HTTPHeaders::MAX_HEADER_VALUE + 1, 'v');
+    HttpHeaders headers;
+    const std::string long_name(HttpHeaders::MAX_HEADER_NAME + 1, 'n');
+    const std::string long_value(HttpHeaders::MAX_HEADER_VALUE + 1, 'v');
 
     EXPECT_FALSE(headers.set(long_name, "v"));
     EXPECT_EQ(headers.size(), 0U);
@@ -78,21 +78,21 @@ TEST(HttpHeadersTest, RejectsOverlongNameOrValueWithoutStoringAnything) {
 TEST(HttpHeadersTest, RejectsAHeaderBeyondTheTableCap) {
     // A full table refuses a new name and still replaces a stored one (BR-7,
     // AR-17).
-    HTTPHeaders headers;
-    for (std::size_t i = 0; i < HTTPHeaders::MAX_HEADERS; ++i) {
+    HttpHeaders headers;
+    for (std::size_t i = 0; i < HttpHeaders::MAX_HEADERS; ++i) {
         ASSERT_TRUE(headers.set("N" + std::to_string(i), "v"));
     }
     EXPECT_FALSE(headers.set("Extra", "v"));
     EXPECT_FALSE(headers.add("Extra", "v"));
     EXPECT_FALSE(headers.has("Extra"));
     EXPECT_TRUE(headers.set("N0", "w"));
-    EXPECT_EQ(headers.size(), HTTPHeaders::MAX_HEADERS);
+    EXPECT_EQ(headers.size(), HttpHeaders::MAX_HEADERS);
 }
 
 TEST(HttpHeadersTest, RejectedOverwriteLeavesTheStoredValueIntact) {
     // Truncation before failure would corrupt the existing value.
-    HTTPHeaders headers;
-    const std::string long_value(HTTPHeaders::MAX_HEADER_VALUE + 1, 'v');
+    HttpHeaders headers;
+    const std::string long_value(HttpHeaders::MAX_HEADER_VALUE + 1, 'v');
     ASSERT_TRUE(headers.set("X", "original"));
 
     EXPECT_FALSE(headers.set("X", long_value));
@@ -101,8 +101,8 @@ TEST(HttpHeadersTest, RejectedOverwriteLeavesTheStoredValueIntact) {
 }
 
 TEST(HttpHeadersTest, RejectedAddIntoAnEmptyValueLeavesItEmpty) {
-    HTTPHeaders headers;
-    const std::string long_value(HTTPHeaders::MAX_HEADER_VALUE + 1, 'v');
+    HttpHeaders headers;
+    const std::string long_value(HttpHeaders::MAX_HEADER_VALUE + 1, 'v');
     ASSERT_TRUE(headers.add("X-Empty", ""));
 
     EXPECT_FALSE(headers.add("X-Empty", long_value));
@@ -111,8 +111,8 @@ TEST(HttpHeadersTest, RejectedAddIntoAnEmptyValueLeavesItEmpty) {
 }
 
 TEST(HttpHeadersTest, HasSeesHeaderWithEmptyValue) {
-    HTTPHeaders headers;
-    headers.set("X-Flag", "");
+    HttpHeaders headers;
+    EXPECT_TRUE(headers.set("X-Flag", ""));
     EXPECT_TRUE(headers.has("X-Flag"));
     EXPECT_FALSE(headers.has("X-Other"));
 }

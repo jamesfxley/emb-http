@@ -13,7 +13,7 @@
 
 namespace {
 
-class ProbePlatform final : public emb_http::bench::Platform {
+class ProbePlatform final : public emb_http::bench::IPlatform {
    public:
     [[nodiscard]] std::uint32_t uptime_ms() const override { return 0; }
 
@@ -67,7 +67,9 @@ int main() {
         return 1;
     }
     const auto client = wire.connect();
-    wire.deliver_text(client, "GET /info HTTP/1.1\r\nHost: p\r\n\r\n");
+    // The count is discarded on purpose: nothing runs the probe.
+    static_cast<void>(
+        wire.deliver_text(client, "GET /info HTTP/1.1\r\nHost: p\r\n\r\n"));
     bench->poll();
     return static_cast<int>(wire.sent_text(client).size());
 }

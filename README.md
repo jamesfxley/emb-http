@@ -24,7 +24,7 @@ Transport adapters implement `ITcpTransport` in their own repositories. The
 describes how to write one.
 
 An adapter serves the shared benchmark routes by linking `emb_http::bench` and
-implementing its `Platform` interface. One driver, `tools/bench/bench.py`,
+implementing its `IPlatform` interface. One driver, `tools/bench/bench.py`,
 measures every adapter, and each adapter keeps its own target values and
 baseline records. The [usage guide](docs/usage-guide.md#benchmarking-an-adapter)
 describes the wiring.
@@ -51,8 +51,9 @@ An installed package is found with `find_package(emb_http CONFIG REQUIRED)`.
 auto server = std::make_unique<emb_http::HttpService>(make_transport());
 const bool routed = server->add_route(
     "GET", "/status",
-    [](const emb_http::HTTPRequestView&, emb_http::HTTPResponse& res) {
-        res.set_body("ok");
+    [](const emb_http::HttpRequestView&, emb_http::HttpResponse& res) {
+        // "ok" is within the body cap, so there is no refusal to handle.
+        static_cast<void>(res.set_body("ok"));
         return emb_http::Disposition::COMPLETE;
     });
 if (!routed) { /* the method or pattern is too long */ }
@@ -71,18 +72,19 @@ Host code injects the fake transport to run without a network:
 ```cpp
 emb_http::HttpService server(
     std::make_unique<emb_http::testing::FakeTcpTransport>());
-server.start(80);
+// The fake binds unless a test calls set_listen_result(false).
+static_cast<void>(server.start(80));
 ```
 
 ## Layout
 
 | Target | Contents |
 |---|---|
-| `emb_http::http` | `HttpService` (routing, incremental parsing, streaming responses, keep-alive, timeouts, statistics) and the `HTTPRequestView`/`HTTPResponse` message types |
+| `emb_http::http` | `HttpService` (routing, incremental parsing, streaming responses, keep-alive, timeouts, statistics) and the `HttpRequestView`/`HttpResponse` message types |
 | `emb_http::tcp` | The `ITcpTransport` interface, connection IDs, slot table, timeout scheduler and `TransportBase`, the base class for transport adapters |
 | `emb_http::config` | The sizing profile, boundary limits and slot count. Carries the profile selection as a usage requirement, so a consumer is compiled against the same layout it links |
 | `emb_http::util` | `TxRing`, the header-only transmit ring. `FixedString` and the byte accessors are emb-util's |
-| `emb_http::bench` | The benchmark routes (`Bench`) and the `Platform` interface an adapter implements to supply uptime, CPU burn, counters and identity. Installed with the package and not part of `emb_http::core` |
+| `emb_http::bench` | The benchmark routes (`Bench`) and the `IPlatform` interface an adapter implements to supply uptime, CPU burn, counters and identity. Installed with the package and not part of `emb_http::core` |
 | `emb_http::testing` | `FakeTcpTransport` and `ServiceHarness`: drive the HTTP layer from host tests (deliver bytes, ack sends, inject RSTs, advance time). Installed with the package |
 | `emb_http::core` | Umbrella INTERFACE target linking `config`, `util`, `tcp` and `http` |
 

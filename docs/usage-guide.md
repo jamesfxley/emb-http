@@ -17,8 +17,9 @@ covers build inputs.
 auto server = std::make_unique<emb_http::HttpService>(make_transport());
 const bool routed = server->add_route(
     "GET", "/status",
-    [](const emb_http::HTTPRequestView&, emb_http::HTTPResponse& res) {
-        res.set_body("ok");
+    [](const emb_http::HttpRequestView&, emb_http::HttpResponse& res) {
+        // "ok" is within the body cap, so there is no refusal to handle.
+        static_cast<void>(res.set_body("ok"));
         return emb_http::Disposition::COMPLETE;
     });
 if (!routed) { /* the method or pattern is too long */ }
@@ -52,11 +53,11 @@ explicit `HEAD` route overrides that fallback. Registering a method and
 pattern again replaces the handler. Exact matches take precedence over
 wildcard matches.
 
-A handler reads `HTTPRequestView` and fills `HTTPResponse`. It returns
+A handler reads `HttpRequestView` and fills `HttpResponse`. It returns
 `COMPLETE` to send now or `PENDING` to resolve later.
 
 Request views last until handler return for `COMPLETE` or request resolution
-for `PENDING`. The pooled `HTTPResponse&` lasts only for the call. A deferring
+for `PENDING`. The pooled `HttpResponse&` lasts only for the call. A deferring
 handler must not keep it.
 
 Handlers run on the transport's context, inside its callbacks. Keep them short
@@ -71,15 +72,18 @@ later:
 ```cpp
 // Fills the response at completion time. A plain function pointer plus ctx,
 // A capturing lambda cannot convert to ResponseFiller.
-void fill_reading(void* ctx, emb_http::HTTPResponse& res) {
-    res.set_body(static_cast<Reading*>(ctx)->json(), "application/json");
+void fill_reading(void* ctx, emb_http::HttpResponse& res) {
+    // A reading over the body cap gets the service's 500; this filler has
+    // nothing shorter to send instead.
+    static_cast<void>(res.set_body(static_cast<Reading*>(ctx)->json(),
+                                   "application/json"));
 }
 
 void serve_readings(emb_http::HttpService& server, Reading& reading) {
     const bool routed = server.add_route(
         "GET", "/reading",
-        [&reading](const emb_http::HTTPRequestView& req,
-                   emb_http::HTTPResponse&) {
+        [&reading](const emb_http::HttpRequestView& req,
+                   emb_http::HttpResponse&) {
             reading.pending = req.request;  // keep only this
             reading.start();
             return emb_http::Disposition::PENDING;
@@ -90,11 +94,13 @@ void serve_readings(emb_http::HttpService& server, Reading& reading) {
 // Later, from your main loop, another thread or core, or an interrupt handler
 // where the adapter allows one, once the reading is in:
 void reading_ready(emb_http::HttpService& server, Reading& reading) {
-    server.respond(reading.pending, &fill_reading, &reading);
+    // false means the request has gone: there is nothing to retry.
+    static_cast<void>(
+        server.respond(reading.pending, &fill_reading, &reading));
 }
 ```
 
-Retain `req.request` for completion. Do not retain `HTTPResponse&`: its pool
+Retain `req.request` for completion. Do not retain `HttpResponse&`: its pool
 entry is reused when the handler returns. The service invokes the filler
 against a valid response only while the request is live. A `PENDING` handler
 should write nothing to the response; its contents are discarded.
@@ -123,16 +129,34 @@ Deferred completion has these properties:
 | Static | `set_body_static(StaticBody)` | zero | Fixed strings, read-only pages |
 | Generator | `set_body_generator(fn, ctx, length)`, or without `length` for a chunked/close-delimited body | producer fills scratch on demand | Arbitrarily large responses in bounded RAM; length-less for unknown sizes |
 
+Every setter returns what it could not do, and is `[[nodiscard]]`:
+
+- `set_body()` returns a `BodyResult`. `SET` is success.
+  `CONTENT_TYPE_DROPPED` means the body was copied without its Content-Type.
+  `REFUSED` means the body exceeds `MAX_COPIED_BODY`: nothing was copied, and
+  the service answers the fixed 500 unless a later setter supplies a body that
+  it accepts (BR-14).
+- `set_body_static()`, `set_body_generator()` and `set_content_type()` return
+  `false` when the Content-Type did not fit. The first two set the body either
+  way.
+
+A Content-Type is dropped when the header table is full or a header cap is too
+short for it. Check the result where the headers or the type depend on data
+from a request, and check for `REFUSED` where the size of a body has no bound.
+Where neither can happen, discard the result with `static_cast<void>` and say
+why.
+
 Static body memory must outlive the response. Backpressure can delay reads
 beyond handler return (AR-11). `StaticBody` has no implicit span or
 string-view conversion:
 
 <!-- example: static_body -->
 ```cpp
-res.set_body_static(emb_http::StaticBody::outliving_response("not found"),
-                    "text/plain");
-res.set_body_static(emb_http::StaticBody::outliving_response(read_only_page),
-                    "text/html");
+// Both bodies are sent either way, and both types fit the header caps.
+static_cast<void>(res.set_body_static(
+    emb_http::StaticBody::outliving_response("not found"), "text/plain"));
+static_cast<void>(res.set_body_static(
+    emb_http::StaticBody::outliving_response(read_only_page), "text/html"));
 ```
 
 `outliving_response()` declares the lifetime. Literals, read-only pages and
@@ -151,9 +175,11 @@ std::size_t pattern(void* /*context*/, std::size_t offset, std::span<std::uint8_
     }
     return out.size();
 }
-void serve_pattern(emb_http::HTTPResponse& res) {
-    res.set_body_generator(pattern, nullptr, std::size_t{256} * 1024,
-                           "application/octet-stream");
+void serve_pattern(emb_http::HttpResponse& res) {
+    // The body is set either way, and the type fits the header caps.
+    static_cast<void>(res.set_body_generator(
+        pattern, nullptr, std::size_t{256} * 1024,
+        "application/octet-stream"));
 }
 ```
 
@@ -166,7 +192,9 @@ pure-function contract also applies.
 
 <!-- example: chunked_generator -->
 ```cpp
-res.set_body_generator(pattern_until_done, &state, "application/octet-stream");
+// The body is set either way, and the type fits the header caps.
+static_cast<void>(res.set_body_generator(pattern_until_done, &state,
+                                         "application/octet-stream"));
 ```
 
 ## Framing, keep-alive, timeouts
@@ -237,12 +265,12 @@ specification).
 
 1. Link `emb_http::bench`. It is not part of `emb_http::core`, so a firmware
    image that does not benchmark does not carry it.
-2. Implement `emb_http::bench::Platform`. These members are pure virtual, so
+2. Implement `emb_http::bench::IPlatform`. These members are pure virtual, so
    every adapter supplies them and the bench judges the same things on each:
    the uptime in milliseconds, a CPU burn of a number of microseconds, the
    reset of the adapter's resettable counters (which also restarts
    heap-growth tracking), the build identity (version, board, profile and
-   build type, each at most `Platform::MAX_INFO_TEXT_BYTES` bytes), post-init
+   build type, each at most `IPlatform::MAX_INFO_TEXT_BYTES` bytes), post-init
    heap growth (`heap_growth_measurable()` and
    `post_init_heap_growth_bytes()`), `transport_stats()` (whose
    `alloc_failures` is required), lock-hold timing, receive timing, and
@@ -256,9 +284,9 @@ specification).
    0), the pools and the `tcp` counters in `transport_stats()`, the
    transport's connection capacity and retransmission timeout, and
    adapter-specific
-   `/info` entries (at most `Platform::MAX_INFO_PAIRS` of them, each key at
-   most `Platform::MAX_INFO_KEY_BYTES` and each text value at most
-   `Platform::MAX_INFO_TEXT_BYTES` bytes, none needing a JSON escape, so
+   `/info` entries (at most `IPlatform::MAX_INFO_PAIRS` of them, each key at
+   most `IPlatform::MAX_INFO_KEY_BYTES` and each text value at most
+   `IPlatform::MAX_INFO_TEXT_BYTES` bytes, none needing a JSON escape, so
    `/info` fits its 2048-byte buffer with every optional field present).
 3. Construct a `Bench` over the service and the platform. It holds both by
    reference and registers handlers that refer to itself, so it stays at a
@@ -386,10 +414,13 @@ Inject `FakeTcpTransport` to exercise the service without a network:
 auto transport = std::make_unique<emb_http::testing::FakeTcpTransport>();
 auto* wire = transport.get();
 emb_http::HttpService server(std::move(transport));
-server.start(80);
+// The fake binds unless a test calls set_listen_result(false).
+static_cast<void>(server.start(80));
 
 auto id = wire->connect();                          // accept a connection
-wire->deliver_text(id, "GET / HTTP/1.1\r\n\r\n");   // bytes from the peer
+// Bytes from the peer. The request fits the receive window, so all of it arrives.
+static_cast<void>(
+    wire->deliver_text(id, "GET / HTTP/1.1\r\nHost: test\r\n\r\n"));
 wire->deliver_ack(id, wire->send_inflight(id));     // peer "reads" (frees credit)
 const std::string response = wire->sent_text(id);         // everything sent so far
 ```
@@ -431,9 +462,9 @@ class MyTransport
                                 emb_http::DisconnectReason reason) override;  // free, no callbacks
 
  public:
-    bool listen(std::uint16_t port) override;
-    std::size_t send(ConnectionId client,
-                     std::span<const std::uint8_t> data) override;
+    [[nodiscard]] bool listen(std::uint16_t port) override;
+    [[nodiscard]] std::size_t send(
+        ConnectionId client, std::span<const std::uint8_t> data) override;
     void consume(ConnectionId client, std::size_t bytes) override;
     void close_server() override;
 };
@@ -475,7 +506,11 @@ is a complete worked example.
 
 A profile is a struct of compile-time sizes satisfying the `HttpProfile`
 concept (`emb_http/config/profile.hpp`). Point
-`EMB_HTTP_ACTIVE_PROFILE` at your own to retune every static allocation:
+`EMB_HTTP_ACTIVE_PROFILE` at your own to retune every static allocation.
+Each knob of the profile and of its limits policy is a
+`static constexpr std::size_t`, so that a negative size cannot pass. Any other
+type is refused, including `std::uint32_t` on the host and on the Cortex-M33
+(AR-19):
 
 <!-- example: porting_profile -->
 ```cpp

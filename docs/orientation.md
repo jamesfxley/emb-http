@@ -48,7 +48,7 @@ profile.
 - `src/util/` holds `TxRing`. `FixedString`, byte accessors and `HeapWatermark`
   belong to emb-util.
 - `src/testing/` holds `FakeTcpTransport` for host tests of the HTTP layer.
-- `src/bench/` holds the benchmark routes and the `Platform` interface that an
+- `src/bench/` holds the benchmark routes and the `IPlatform` interface that an
   adapter implements (AR-14). `tools/bench/bench.py` is the driver; it needs
   an adapter serving the routes, so no gate here runs it against a target.
   `tests/bench/test_bench.py` tests its verdicts and baseline selection.

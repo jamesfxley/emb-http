@@ -67,10 +67,10 @@ class ConsumerTransport
         emb_http::DisconnectReason /*reason*/) override {}
 
    public:
-    bool listen(std::uint16_t /*port*/) override { return true; }
+    [[nodiscard]] bool listen(std::uint16_t /*port*/) override { return true; }
 
-    std::size_t send(ConnectionId /*client*/,
-                     std::span<const std::uint8_t> data) override {
+    [[nodiscard]] std::size_t send(
+        ConnectionId /*client*/, std::span<const std::uint8_t> data) override {
         return data.size();
     }
 
@@ -81,7 +81,7 @@ class ConsumerTransport
 
 // A downstream adapter must be able to implement the bench's platform from
 // the installed package alone (AR-14).
-class ConsumerPlatform final : public emb_http::bench::Platform {
+class ConsumerPlatform final : public emb_http::bench::IPlatform {
    public:
     [[nodiscard]] std::uint32_t uptime_ms() const override { return 0; }
 

@@ -90,7 +90,7 @@ struct ReceiveStats {
 
 /// What identifies the build under test in `GET /info`. The views must stay
 /// valid for the lifetime of the platform. Each is at most
-/// Platform::MAX_INFO_TEXT_BYTES bytes.
+/// IPlatform::MAX_INFO_TEXT_BYTES bytes.
 struct BuildIdentity {
     /// Release version of the adapter.
     std::string_view version;
@@ -124,15 +124,15 @@ struct InfoPair {
 /// Every member except lock_shared_state() and unlock_shared_state() runs on
 /// the transport's context, inside a request handler, unless it says
 /// otherwise.
-class Platform {
+class IPlatform {
    public:
-    Platform() = default;
-    virtual ~Platform() = default;
+    IPlatform() = default;
+    virtual ~IPlatform() = default;
 
-    Platform(const Platform&) = delete;
-    Platform& operator=(const Platform&) = delete;
-    Platform(Platform&&) = delete;
-    Platform& operator=(Platform&&) = delete;
+    IPlatform(const IPlatform&) = delete;
+    IPlatform& operator=(const IPlatform&) = delete;
+    IPlatform(IPlatform&&) = delete;
+    IPlatform& operator=(IPlatform&&) = delete;
 
     /// Milliseconds since the adapter started.
     [[nodiscard]] virtual std::uint32_t uptime_ms() const = 0;

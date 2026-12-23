@@ -54,7 +54,7 @@ struct RequestId {
 /// request resolution for PENDING.
 /// Anything needed beyond that lifetime must be copied. Never use a request
 /// view as a static response body.
-struct HTTPRequestView {
+struct HttpRequestView {
     /// Request method token, e.g. "GET".
     std::string_view method;
     /// Request target as received, undecoded.
@@ -62,13 +62,16 @@ struct HTTPRequestView {
     /// HTTP-version token, e.g. "HTTP/1.1".
     std::string_view version;
     /// Parser-owned headers, or nullptr for a synthetic error request.
-    const HTTPHeaders* headers = nullptr;
+    const HttpHeaders* headers = nullptr;
     /// Buffered body, valid until handler return or deferred resolution.
     std::span<const std::uint8_t> body;
     /// A value retained for deferred completion, inert after disconnect or
     /// the next request (AR-9, AR-4).
     RequestId request;
 };
+
+/// The former name of HttpRequestView.
+using HTTPRequestView [[deprecated("use HttpRequestView")]] = HttpRequestView;
 
 /// Caller-declared storage that outlives the response. Spans and string views
 /// do not convert implicitly.
@@ -115,7 +118,7 @@ class StaticBody {
 
 /// A response with copied, static or generated body storage (AR-2, AR-5).
 /// A copied body over MAX_BUFFERED_BODY receives a fixed 500 (BR-14).
-struct HTTPResponse {
+struct HttpResponse {
     /// 200. The default status.
     static constexpr std::uint16_t STATUS_OK = 200U;
     /// 400, for a malformed request line, header or chunk framing.
@@ -166,7 +169,7 @@ struct HTTPResponse {
         emb_util::FixedString<STATUS_TEXT_CAPACITY + 1>::truncated("OK");
     /// Response headers. Content-Length and Transfer-Encoding are set by the
     /// service from the body mode, not here.
-    HTTPHeaders headers{};
+    HttpHeaders headers{};
 
     /// Which of the three body sources below is live.
     BodyMode body_mode = BodyMode::BUFFERED;
@@ -175,8 +178,9 @@ struct HTTPResponse {
     enum class BodyResult : std::uint8_t {
         /// The body was copied and its Content-Type set.
         SET,
-        /// The body was copied; the Content-Type did not fit the header value
-        /// cap and was not set, so a client may interpret the body differently.
+        /// The body was copied. The Content-Type did not fit a header cap or
+        /// the header table and was not set, so a client may interpret the body
+        /// differently.
         CONTENT_TYPE_DROPPED,
         /// The body exceeded MAX_COPIED_BODY: nothing was copied, and the
         /// service answers a fixed 500 instead (BR-14).
@@ -237,15 +241,16 @@ struct HTTPResponse {
     /// \return false if the type exceeds capacity or the header table is
     /// full. The response then lacks Content-Type, so a handler using request
     /// data should check.
-    bool set_content_type(std::string_view type) {
+    [[nodiscard]] bool set_content_type(std::string_view type) {
         return headers.set("Content-Type", type);
     }
 
     /// Copy content into the body. An oversized body leaves no allocation and
     /// produces a fixed 500 with close (BR-14).
     /// \return The outcome recorded in BodyResult.
-    BodyResult set_body(std::string_view content,
-                        std::string_view content_type = "text/plain") {
+    [[nodiscard]] BodyResult set_body(
+        std::string_view content,
+        std::string_view content_type = "text/plain") {
         body_mode = BodyMode::BUFFERED;
         if (content.size() > MAX_COPIED_BODY) {
             refuse_body();
@@ -262,7 +267,7 @@ struct HTTPResponse {
 
     /// Copy binary data into the body, subject to MAX_COPIED_BODY.
     /// \return what was done; see BodyResult.
-    BodyResult set_body(
+    [[nodiscard]] BodyResult set_body(
         std::span<const std::uint8_t> data,
         std::string_view content_type = "application/octet-stream") {
         body_mode = BodyMode::BUFFERED;
@@ -279,8 +284,9 @@ struct HTTPResponse {
 
     /// Uses storage that outlives the response, copying only into the TX
     /// ring. \return Whether Content-Type fit; the body is set either way.
-    bool set_body_static(StaticBody data, std::string_view content_type =
-                                              "application/octet-stream") {
+    [[nodiscard]] bool set_body_static(
+        StaticBody data,
+        std::string_view content_type = "application/octet-stream") {
         body_mode = BodyMode::STATIC_VIEW;
         body_refused = false;
         static_body = data;
@@ -289,7 +295,7 @@ struct HTTPResponse {
 
     /// Generates length bytes using bounded memory (AR-5). \return Whether
     /// Content-Type fit; the body is set either way.
-    bool set_body_generator(
+    [[nodiscard]] bool set_body_generator(
         BodyGenerator fn, void* ctx, std::size_t length,
         std::string_view content_type = "application/octet-stream") {
         body_mode = BodyMode::GENERATOR;
@@ -303,7 +309,7 @@ struct HTTPResponse {
     /// Generates until fn returns zero, using bounded memory (NR-6, AR-5).
     /// HTTP/1.1 uses chunked framing; HTTP/1.0 uses close-delimited framing.
     /// \return Whether Content-Type fit; the body is set either way.
-    bool set_body_generator(
+    [[nodiscard]] bool set_body_generator(
         BodyGenerator fn, void* ctx,
         std::string_view content_type = "application/octet-stream") {
         return set_body_generator(fn, ctx, CHUNKED_LENGTH, content_type);
@@ -325,13 +331,16 @@ struct HTTPResponse {
     }
 };
 
+/// The former name of HttpResponse.
+using HTTPResponse [[deprecated("use HttpResponse")]] = HttpResponse;
+
 /// Fills a live deferred response on the transport context without storing an
 /// allocating closure (AR-9, AR-1).
-using ResponseFiller = void (*)(void* ctx, HTTPResponse& response);
+using ResponseFiller = void (*)(void* ctx, HttpResponse& response);
 
 /// A route handler shared by the service and route table (AR-9).
 /// See HttpService::RequestHandler for argument lifetimes.
 using RequestHandler =
-    std::function<Disposition(const HTTPRequestView&, HTTPResponse&)>;
+    std::function<Disposition(const HttpRequestView&, HttpResponse&)>;
 
 }  // namespace emb_http

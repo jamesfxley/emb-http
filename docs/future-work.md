@@ -147,13 +147,13 @@ For each figure, an equivalent that the specification defines in
 transport-neutral terms and that every adapter measures the same way, so the
 check judges the same thing everywhere. Every exception above is reconsidered
 as a whole, not one at a time. Acceptance: the figure moves from optional to
-required in `Platform`, or its build measures it, and the specification and
+required in `IPlatform`, or its build measures it, and the specification and
 the driver stop reporting the check as not applicable or not measured.
 
 ### Version cost
 
 Breaking under `EN-06.1` for every adapter, because a pure virtual member is
-added to `Platform`.
+added to `IPlatform`.
 
 ### Affected repositories
 

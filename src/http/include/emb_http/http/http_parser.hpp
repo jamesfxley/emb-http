@@ -57,17 +57,17 @@ constexpr std::uint16_t FIRST_ERROR_STATUS = 400U;
 /// subsequent requests unconsumed. Call reset() before the next request.
 template <typename Limits = DefaultHttpLimits>
 class HttpParser {
-    // The advertised header-count limit must match the capacity HTTPHeaders
+    // The advertised header-count limit must match the capacity HttpHeaders
     // enforces.
-    static_assert(Limits::MAX_HEADERS == HTTPHeaders::MAX_HEADERS,
-                  "Limits::MAX_HEADERS must equal HTTPHeaders::MAX_HEADERS");
+    static_assert(Limits::MAX_HEADERS == HttpHeaders::MAX_HEADERS,
+                  "Limits::MAX_HEADERS must equal HttpHeaders::MAX_HEADERS");
 
    public:
     /// Parse up to a request or error boundary and report bytes taken in
     /// consumed.
     /// Call reset() before parsing the next request.
-    ParseResult feed(std::span<const std::uint8_t> data,
-                     std::size_t& consumed) {
+    [[nodiscard]] ParseResult feed(std::span<const std::uint8_t> data,
+                                   std::size_t& consumed) {
         consumed = 0;
         if (state_ == State::DONE) {
             return result_;
@@ -147,7 +147,7 @@ class HttpParser {
     }
 
     /// The parsed header collection. Same lifetime as method().
-    [[nodiscard]] const HTTPHeaders& headers() const noexcept {
+    [[nodiscard]] const HttpHeaders& headers() const noexcept {
         return headers_;
     }
 
@@ -720,7 +720,7 @@ class HttpParser {
                 return;
             }
         } else if (detail::iequals(name, "Host")) {
-            // HTTPHeaders collapses duplicates on set, so track the count here;
+            // HttpHeaders collapses duplicates on set, so track the count here;
             // begin_body enforces exactly one for HTTP/1.1 (RFC 9112 §3.2).
             ++host_count_;
         }
@@ -827,7 +827,7 @@ class HttpParser {
     emb_util::FixedString<Limits::MAX_METHOD + 1> method_{};
     emb_util::FixedString<Limits::MAX_URI + 1> uri_{};
     emb_util::FixedString<Limits::MAX_VERSION + 1> version_{};
-    HTTPHeaders headers_{};
+    HttpHeaders headers_{};
 
     std::array<std::uint8_t, Limits::MAX_BUFFERED_BODY> body_{};
     std::size_t body_len_ = 0;

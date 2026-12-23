@@ -34,13 +34,13 @@ class MyTransport
         emb_http::DisconnectReason /*reason*/) override {}
 
    public:
-    bool listen(std::uint16_t port) override {
+    [[nodiscard]] bool listen(std::uint16_t port) override {
         port_ = port;
         return true;
     }
 
-    std::size_t send(ConnectionId /*client*/,
-                     std::span<const std::uint8_t> data) override {
+    [[nodiscard]] std::size_t send(
+        ConnectionId /*client*/, std::span<const std::uint8_t> data) override {
         return data.size();
     }
 

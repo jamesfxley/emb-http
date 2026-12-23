@@ -11,7 +11,7 @@
 namespace emb_http::bench::testing {
 
 /// A platform whose every answer a test sets and whose every call it records.
-class FakePlatform : public Platform {
+class FakePlatform : public IPlatform {
    public:
     std::uint32_t uptime = 0;
     BuildIdentity identity_value{.version = "1.2.3",

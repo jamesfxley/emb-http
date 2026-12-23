@@ -27,6 +27,15 @@ using ConnectionId = HttpService::ConnectionId;
 
 namespace {
 
+constexpr std::string_view HEAVY_40_CLOSE =
+    "GET /heavy-deferred/40 HTTP/1.1\r\nHost: x\r\nConnection: close\r\n\r\n";
+constexpr std::string_view HEAVY_1 =
+    "GET /heavy-deferred/1 HTTP/1.1\r\nHost: x\r\n\r\n";
+constexpr std::string_view HEAVY_5 =
+    "GET /heavy-deferred/5 HTTP/1.1\r\nHost: x\r\n\r\n";
+constexpr std::string_view HEAVY_3 =
+    "GET /heavy-deferred/3 HTTP/1.1\r\nHost: x\r\n\r\n";
+
 constexpr std::uint32_t TEST_UPTIME_MS = 4321;
 
 struct Reply {
@@ -396,15 +405,15 @@ TEST_F(BenchTest, InfoEndsWithTheAdapterSpecificPairs) {
 
 TEST_F(BenchTest, InfoFitsItsBufferAtTheBoundWithEveryOptionalFieldPresent) {
     using emb_http::bench::InfoPair;
-    using emb_http::bench::Platform;
+    using emb_http::bench::IPlatform;
     constexpr std::uint32_t MAX = std::numeric_limits<std::uint32_t>::max();
-    const std::string text(Platform::MAX_INFO_TEXT_BYTES, 'v');
-    const std::string key(Platform::MAX_INFO_KEY_BYTES, 'k');
+    const std::string text(IPlatform::MAX_INFO_TEXT_BYTES, 'v');
+    const std::string key(IPlatform::MAX_INFO_KEY_BYTES, 'k');
     platform.identity_value = {
         .version = text, .board = text, .profile = text, .build_type = text};
     platform.connection_capacity = MAX;
     platform.retransmission_timeout = MAX;
-    for (std::size_t i = 0; i < Platform::MAX_INFO_PAIRS; ++i) {
+    for (std::size_t i = 0; i < IPlatform::MAX_INFO_PAIRS; ++i) {
         // Numbers and text alternate so both value kinds are at the bound.
         if (i % 2 == 0) {
             platform.pairs.push_back({.key = key, .value = MAX});
@@ -478,9 +487,8 @@ TEST_F(BenchTest, HeavyAcceptsTheLargestDuration) {
 
 TEST_F(BenchTest, HeavyDeferredCompletesOnlyThroughPoll) {
     const ConnectionId id = harness.connect();
-    harness.wire->deliver_text(id,
-                               "GET /heavy-deferred/40 HTTP/1.1\r\nHost: x\r\n"
-                               "Connection: close\r\n\r\n");
+    EXPECT_EQ(harness.wire->deliver_text(id, HEAVY_40_CLOSE),
+              HEAVY_40_CLOSE.size());
     EXPECT_EQ(harness.service->pending_responses(), 1U);
     // Nothing completes without poll(), however often the transport runs.
     EXPECT_FALSE(harness.wire->run_pending_completions());
@@ -504,8 +512,7 @@ TEST_F(BenchTest, HeavyDeferredCompletesOnlyThroughPoll) {
 
 TEST_F(BenchTest, PollTakesTheSharedStateLockInBalancedBrackets) {
     const ConnectionId id = harness.connect();
-    harness.wire->deliver_text(
-        id, "GET /heavy-deferred/1 HTTP/1.1\r\nHost: x\r\n\r\n");
+    EXPECT_EQ(harness.wire->deliver_text(id, HEAVY_1), HEAVY_1.size());
     platform.locks = 0;
     platform.unlocks = 0;
     bench.poll();
@@ -539,16 +546,14 @@ TEST_F(BenchTest, PollBurnsOutsideTheSharedStateLock) {
     Bench probed{*local.service, probe};
     ASSERT_TRUE(probed.register_routes());
     const ConnectionId id = local.connect();
-    local.wire->deliver_text(
-        id, "GET /heavy-deferred/1 HTTP/1.1\r\nHost: x\r\n\r\n");
+    EXPECT_EQ(local.wire->deliver_text(id, HEAVY_1), HEAVY_1.size());
     probed.poll();
     EXPECT_EQ(probe.depth_at_burn, 0);
 }
 
 TEST_F(BenchTest, ADeferredRequestWhoseConnectionIsGoneIsDroppedQuietly) {
     const ConnectionId id = harness.connect();
-    harness.wire->deliver_text(
-        id, "GET /heavy-deferred/5 HTTP/1.1\r\nHost: x\r\n\r\n");
+    EXPECT_EQ(harness.wire->deliver_text(id, HEAVY_5), HEAVY_5.size());
     harness.wire->reset_peer(id);
     bench.poll();
     // The burn still runs for the requested time, and the stale completion is
@@ -563,8 +568,7 @@ TEST_F(BenchTest, ADeferredRequestWithAFullWorkTableIsServedInline) {
     // the service frees its deferral slot with the connection.
     for (std::size_t i = 0; i < Bench::MAX_DEFERRED_WORK; ++i) {
         const ConnectionId id = harness.connect();
-        harness.wire->deliver_text(
-            id, "GET /heavy-deferred/3 HTTP/1.1\r\nHost: x\r\n\r\n");
+        EXPECT_EQ(harness.wire->deliver_text(id, HEAVY_3), HEAVY_3.size());
         harness.wire->reset_peer(id);
     }
     ASSERT_EQ(harness.service->pending_responses(), 0U);

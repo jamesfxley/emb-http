@@ -174,8 +174,8 @@ TEST(HttpParserTest, TrimsHeaderOptionalWhitespace) {
 
 TEST(HttpParserTest, AFullLengthHeaderValueIsAcceptedAndStoredWhole) {
     HttpParser<> parser;
-    const std::string name(emb_http::HTTPHeaders::MAX_HEADER_NAME, 'N');
-    const std::string value(emb_http::HTTPHeaders::MAX_HEADER_VALUE, 'v');
+    const std::string name(emb_http::HttpHeaders::MAX_HEADER_NAME, 'N');
+    const std::string value(emb_http::HttpHeaders::MAX_HEADER_VALUE, 'v');
     const std::string request =
         "GET / HTTP/1.1\r\nHost: x\r\n" + name + ": " + value + "\r\n\r\n";
 
@@ -188,8 +188,8 @@ TEST(HttpParserTest, AFullLengthHeaderValueIsAcceptedAndStoredWhole) {
 
 TEST(HttpParserTest, AHeaderValueOneOverTheCapIsRejected) {
     HttpParser<> parser;
-    const std::string name(emb_http::HTTPHeaders::MAX_HEADER_NAME, 'N');
-    const std::string value(emb_http::HTTPHeaders::MAX_HEADER_VALUE + 1, 'v');
+    const std::string name(emb_http::HttpHeaders::MAX_HEADER_NAME, 'N');
+    const std::string value(emb_http::HttpHeaders::MAX_HEADER_VALUE + 1, 'v');
     const std::string request =
         "GET / HTTP/1.1\r\nHost: x\r\n" + name + ": " + value + "\r\n\r\n";
 
@@ -451,7 +451,7 @@ TEST(HttpParserConformanceTest, LeadingCrlfCountsAsRequestInProgress) {
     // A consumed leading CRLF starts request timing.
     HttpParser<> parser;
     std::size_t consumed = 0;
-    parser.feed(bytes_of("\r\n"), consumed);
+    EXPECT_EQ(parser.feed(bytes_of("\r\n"), consumed), ParseResult::INCOMPLETE);
     EXPECT_EQ(consumed, 2U);
     EXPECT_TRUE(parser.in_progress());
 }
@@ -496,7 +496,7 @@ TEST(HttpParserConformanceTest, RepeatedHeaderFieldsCombineAsList) {
 
 // Combining individually valid values must fail whole on overflow (NR-10).
 TEST(HttpParserConformanceTest, RepeatedHeaderValueOverflowIs431) {
-    const std::string first(emb_http::HTTPHeaders::MAX_HEADER_VALUE - 4, 'a');
+    const std::string first(emb_http::HttpHeaders::MAX_HEADER_VALUE - 4, 'a');
     const std::string request =
         "GET / HTTP/1.1\r\nHost: h\r\nX: " + first + "\r\nX: bbbb\r\n\r\n";
     EXPECT_EQ(verdict<DefaultHttpLimits>(request),
@@ -626,13 +626,14 @@ TEST(HttpParserTest, InProgressTracksMidRequestWithoutStartedFlag) {
     HttpParser<> parser;
     EXPECT_FALSE(parser.in_progress());
     std::size_t consumed = 0;
-    parser.feed(bytes_of("G"), consumed);
+    EXPECT_EQ(parser.feed(bytes_of("G"), consumed), ParseResult::INCOMPLETE);
     EXPECT_TRUE(parser.in_progress());
     parser.reset();
     EXPECT_FALSE(parser.in_progress());
-    parser.feed(bytes_of("GET /x HTTP/1.1\r\nHost: a\r"), consumed);
+    EXPECT_EQ(parser.feed(bytes_of("GET /x HTTP/1.1\r\nHost: a\r"), consumed),
+              ParseResult::INCOMPLETE);
     EXPECT_TRUE(parser.in_progress());
-    parser.feed(bytes_of("\n\r\n"), consumed);
+    EXPECT_EQ(parser.feed(bytes_of("\n\r\n"), consumed), ParseResult::COMPLETE);
     EXPECT_TRUE(parser.complete());
     EXPECT_FALSE(parser.in_progress());
 }

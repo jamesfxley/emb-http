@@ -46,7 +46,7 @@ class Bench {
     static constexpr std::size_t MAX_DEFERRED_WORK = HttpService::MAX_PENDING;
 
     /// Serve from service, reading identity and counters from platform.
-    Bench(HttpService& service, Platform& platform) noexcept
+    Bench(HttpService& service, IPlatform& platform) noexcept
         : service_(service), platform_(platform) {}
 
     Bench(const Bench&) = delete;
@@ -80,18 +80,18 @@ class Bench {
     // present.
     static constexpr std::size_t SCRATCH_BYTES = 2048;
 
-    void handle_upload(const HTTPRequestView& req, HTTPResponse& res);
-    void handle_stats(HTTPResponse& res);
-    void handle_transport_stats(HTTPResponse& res);
-    void handle_stats_reset(HTTPResponse& res);
-    void handle_info(HTTPResponse& res);
-    void handle_limits(HTTPResponse& res);
-    void handle_heavy(const HTTPRequestView& req, HTTPResponse& res);
-    Disposition handle_heavy_deferred(const HTTPRequestView& req,
-                                      HTTPResponse& res);
+    void handle_upload(const HttpRequestView& req, HttpResponse& res);
+    void handle_stats(HttpResponse& res);
+    void handle_transport_stats(HttpResponse& res);
+    void handle_stats_reset(HttpResponse& res);
+    void handle_info(HttpResponse& res);
+    void handle_limits(HttpResponse& res);
+    void handle_heavy(const HttpRequestView& req, HttpResponse& res);
+    Disposition handle_heavy_deferred(const HttpRequestView& req,
+                                      HttpResponse& res);
 
     HttpService& service_;
-    Platform& platform_;
+    IPlatform& platform_;
     // The routes run one at a time on the transport's context, so one buffer
     // serves them all and no frame holds a document.
     std::array<char, SCRATCH_BYTES> scratch_{};

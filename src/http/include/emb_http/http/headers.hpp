@@ -2,7 +2,7 @@
 #pragma once
 
 /// \file headers.hpp
-/// HTTPHeaders, the fixed-capacity header collection (BR-2, BR-3, BR-7).
+/// HttpHeaders, the fixed-capacity header collection (BR-2, BR-3, BR-7).
 
 #include <array>
 #include <cstddef>
@@ -17,7 +17,7 @@ namespace emb_http {
 
 /// Storage for HTTP headers with small-vector characteristics. The name/value
 /// caps are profile knobs carried by the config module.
-class HTTPHeaders {
+class HttpHeaders {
    private:
     static constexpr std::size_t INLINE_CAPACITY = 16;
 
@@ -55,7 +55,7 @@ class HTTPHeaders {
 
     /// Replace a header. Failure changes nothing when either length or the
     /// count exceeds capacity (BR-7).
-    bool set(std::string_view name, std::string_view value) {
+    [[nodiscard]] bool set(std::string_view name, std::string_view value) {
         if (value.size() > MAX_HEADER_VALUE) {
             return false;
         }
@@ -70,7 +70,7 @@ class HTTPHeaders {
     /// §5.2).
     /// Failure leaves storage unchanged when a name, value or count exceeds
     /// capacity (BR-7).
-    bool add(std::string_view name, std::string_view value) {
+    [[nodiscard]] bool add(std::string_view name, std::string_view value) {
         Header* existing = find(name);
         if (existing == nullptr) {
             return emplace(name, value);
@@ -143,7 +143,7 @@ class HTTPHeaders {
 
     /// Store a new header, or return false without changes when any cap is
     /// exceeded (BR-7).
-    bool emplace(std::string_view name, std::string_view value) {
+    [[nodiscard]] bool emplace(std::string_view name, std::string_view value) {
         if (size_ >= INLINE_CAPACITY || name.size() > MAX_HEADER_NAME ||
             value.size() > MAX_HEADER_VALUE) {
             return false;
@@ -156,5 +156,8 @@ class HTTPHeaders {
         return true;
     }
 };
+
+/// The former name of HttpHeaders.
+using HTTPHeaders [[deprecated("use HttpHeaders")]] = HttpHeaders;
 
 }  // namespace emb_http

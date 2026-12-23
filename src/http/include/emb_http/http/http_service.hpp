@@ -35,10 +35,10 @@ struct ProfileBinding {
     std::size_t rx_capacity;
     /// Limits::MAX_BUFFERED_BODY (BR-5).
     std::size_t max_buffered_body;
-    /// HTTPHeaders::MAX_HEADER_NAME (EMB_HTTP_MAX_HEADER_NAME), the name
+    /// HttpHeaders::MAX_HEADER_NAME (EMB_HTTP_MAX_HEADER_NAME), the name
     /// storage.
     std::size_t header_name_capacity;
-    /// HTTPHeaders::MAX_HEADER_VALUE (EMB_HTTP_MAX_HEADER_VALUE), the value
+    /// HttpHeaders::MAX_HEADER_VALUE (EMB_HTTP_MAX_HEADER_VALUE), the value
     /// storage.
     std::size_t header_value_capacity;
     /// Service-wide pool capacity, which a per-slot size comparison cannot
@@ -51,13 +51,13 @@ struct ProfileBinding {
 
     /// Member-wise equality. A mismatch is the layout disagreement this struct
     /// exists to detect.
-    bool operator==(const ProfileBinding&) const = default;
+    [[nodiscard]] bool operator==(const ProfileBinding&) const = default;
 };
 
 /// HTTP service with fixed slot buffers. After start() only copied bodies
 /// allocate, within a bound (AR-1).
 /// Handlers complete inline or resolve later through respond() (AR-9).
-class HttpService : private ITransportEvents {
+class HttpService final : private ITransportEvents {
    private:
     /// The selected sizing policy. A replacement must satisfy HttpProfile.
     using Profile = EMB_HTTP_ACTIVE_PROFILE;
@@ -212,8 +212,8 @@ class HttpService : private ITransportEvents {
     // The line and storage caps must agree so every advertised header value
     // fits. Parser tests use smaller line limits to exercise 431.
     static_assert(Profile::Limits::MAX_HEADER_LINE >=
-                      HTTPHeaders::MAX_HEADER_NAME +
-                          HTTPHeaders::MAX_HEADER_VALUE + HEADER_LINE_SYNTAX,
+                      HttpHeaders::MAX_HEADER_NAME +
+                          HttpHeaders::MAX_HEADER_VALUE + HEADER_LINE_SYNTAX,
                   "the profile's MAX_HEADER_LINE must admit a full-length "
                   "header name and a full-length header value on one line");
 
@@ -235,7 +235,7 @@ class HttpService : private ITransportEvents {
     /// Start serving, or return false if binding fails (AR-1).
     /// Construction, registration and configuration before start() may
     /// allocate. Transport callbacks drive the service afterwards.
-    bool start(std::uint16_t port);
+    [[nodiscard]] bool start(std::uint16_t port);
 
     /// Close every live connection (clients see SERVER_CLOSED teardown) and
     /// stop listening. The destructor calls this.
@@ -292,7 +292,7 @@ class HttpService : private ITransportEvents {
     /// returns false and records nothing (TR-6, AR-4, AR-17). A true return
     /// records the completion; delivery needs signal_completion() or on_poll().
     /// Inline completion before returning PENDING is supported.
-    bool respond(RequestId id, ResponseFiller fill, void* ctx);
+    [[nodiscard]] bool respond(RequestId id, ResponseFiller fill, void* ctx);
 
     /// Live count of connections parked awaiting respond() (BR-12), against
     /// MAX_PENDING. The running peak is statistics().pending_high_watermark.
@@ -401,36 +401,36 @@ class HttpService : private ITransportEvents {
     void process(Conn& conn, ConnectionId id);
     // Request views are rebuilt over parser storage retained during a
     // deferral.
-    [[nodiscard]] static HTTPRequestView request_view(const Conn& conn,
+    [[nodiscard]] static HttpRequestView request_view(const Conn& conn,
                                                       RequestId id);
     // Route and run the handler, returning what it did with the response.
-    [[nodiscard]] Disposition invoke_handler(const HTTPRequestView& request,
-                                             HTTPResponse& response);
+    [[nodiscard]] Disposition invoke_handler(const HttpRequestView& request,
+                                             HttpResponse& response);
     void dispatch_request(Conn& conn, ConnectionId id);
     // Share framing and pool release between inline and deferred responses
     // (NR-2, NR-6).
-    void complete_request(Conn& conn, RequestId id, HTTPResponse& response);
+    void complete_request(Conn& conn, RequestId id, HttpResponse& response);
     // Answer an excess deferral without incrementing parse_errors (BR-12).
     static void serialize_service_unavailable(Conn& conn);
-    void begin_response(Conn& conn, const HTTPRequestView& request,
-                        HTTPResponse& response, bool close_connection);
+    void begin_response(Conn& conn, const HttpRequestView& request,
+                        HttpResponse& response, bool close_connection);
     // Answer with the fixed 500 and close, freeing the handler's copied body:
     // the response that cannot be sent as built (BR-13, BR-14).
-    void begin_internal_error(Conn& conn, HTTPResponse& response);
+    void begin_internal_error(Conn& conn, HttpResponse& response);
     // Serialise the head. Return its byte count, or nullopt if it exceeds
     // HEAD_CAPACITY.
     [[nodiscard]] std::optional<std::size_t> serialize_head(
         std::span<std::uint8_t> head, const Conn& conn,
-        std::string_view version, const HTTPResponse& response,
+        std::string_view version, const HttpResponse& response,
         detail::Framing framing, bool close_connection) const;
     // Write a boundary response head and static reason-phrase body into the
-    // connection's writer and close, building no HTTPResponse (AR-13).
+    // connection's writer and close, building no HttpResponse (AR-13).
     static void begin_boundary_response(Conn& conn, std::uint16_t code,
                                         std::string_view reason);
     void serialize_error(Conn& conn, ParseResult error);
     void pump(Conn& conn, ConnectionId id);
-    [[nodiscard]] bool should_keep_alive(const HTTPRequestView& request,
-                                         const HTTPResponse& response,
+    [[nodiscard]] bool should_keep_alive(const HttpRequestView& request,
+                                         const HttpResponse& response,
                                          const Conn& conn) const;
     void apply_keep_alive_config();
 
@@ -466,8 +466,8 @@ constexpr ProfileBinding HttpService::caller_binding() noexcept {
         .max_connections = Profile::MAX_CONNECTIONS,
         .rx_capacity = Profile::RX_CAPACITY,
         .max_buffered_body = Profile::Limits::MAX_BUFFERED_BODY,
-        .header_name_capacity = HTTPHeaders::MAX_HEADER_NAME,
-        .header_value_capacity = HTTPHeaders::MAX_HEADER_VALUE,
+        .header_name_capacity = HttpHeaders::MAX_HEADER_NAME,
+        .header_value_capacity = HttpHeaders::MAX_HEADER_VALUE,
         .max_pending_responses = Profile::MAX_PENDING_RESPONSES,
         .conn_size = sizeof(Conn),
         .conn_align = alignof(Conn),

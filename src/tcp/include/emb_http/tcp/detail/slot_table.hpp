@@ -26,7 +26,7 @@ class SlotTable {
 
     /// Claim a slot, or return an invalid id when full. The caller
     /// initialises the retained payload.
-    ConnectionId acquire() noexcept {
+    [[nodiscard]] ConnectionId acquire() noexcept {
         for (std::size_t i = 0; i < Capacity; ++i) {
             if (!entries_[i].occupied) {
                 entries_[i].occupied = true;
@@ -41,7 +41,7 @@ class SlotTable {
 
     /// Release a slot and advance its generation. Return false for a stale or
     /// invalid id.
-    bool release(ConnectionId id) noexcept {
+    [[nodiscard]] bool release(ConnectionId id) noexcept {
         Entry* entry = live_entry(id);
         if (entry == nullptr) {
             return false;

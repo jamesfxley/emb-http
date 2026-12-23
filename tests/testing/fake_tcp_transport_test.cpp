@@ -24,6 +24,9 @@ using ConnectionId = emb_http::ITcpTransport::ConnectionId;
 
 namespace {
 
+constexpr std::string_view GET_BARE = "GET / HTTP/1.1\r\n\r\n";
+constexpr std::string_view ONE_BYTE = "x";
+
 std::vector<std::uint8_t> iota_bytes(std::size_t n, std::uint8_t start = 0) {
     std::vector<std::uint8_t> bytes_out(n);
     std::iota(bytes_out.begin(), bytes_out.end(), start);
@@ -78,9 +81,9 @@ TEST(FakeTcpTransportTest, SendCreditReportsRingFreeSpace) {
     const ConnectionId id = transport.connect();
 
     EXPECT_EQ(transport.send_credit(id), 8U);
-    transport.send(id, bytes(iota_bytes(5)));
+    EXPECT_EQ(transport.send(id, bytes(iota_bytes(5))), 5U);
     EXPECT_EQ(transport.send_credit(id), 3U);
-    transport.send(id, bytes(iota_bytes(3)));
+    EXPECT_EQ(transport.send(id, bytes(iota_bytes(3))), 3U);
     EXPECT_EQ(transport.send_credit(id), 0U);
     transport.deliver_ack(id, 6);
     EXPECT_EQ(transport.send_credit(id), 6U);
@@ -98,7 +101,7 @@ TEST(FakeTcpTransportTest, AckFreesCreditAndFiresWritable) {
     transport.set_send_capacity(8);
     const ConnectionId id = transport.connect();
 
-    transport.send(id, bytes(iota_bytes(8)));
+    EXPECT_EQ(transport.send(id, bytes(iota_bytes(8))), 8U);
     EXPECT_EQ(transport.send_inflight(id), 8U);
 
     transport.deliver_ack(id, 5);
@@ -173,7 +176,7 @@ TEST(FakeTcpTransportTest, ReusedSlotDoesNotResolveOldId) {
     EXPECT_NE(first, second);
     EXPECT_FALSE(transport.is_open(first));
     EXPECT_TRUE(transport.is_open(second));
-    transport.send(second, bytes(iota_bytes(3)));
+    EXPECT_EQ(transport.send(second, bytes(iota_bytes(3))), 3U);
     EXPECT_EQ(transport.sent_bytes(first).size(), 0U);
     EXPECT_EQ(transport.sent_bytes(second).size(), 3U);
 }
@@ -182,7 +185,7 @@ TEST(FakeTcpTransportTest, CloseClientDrainsThenReportsServerClosed) {
     FakeTcpTransport transport;
     transport.set_send_capacity(16);
     const ConnectionId id = transport.connect();
-    transport.send(id, bytes(iota_bytes(10)));
+    EXPECT_EQ(transport.send(id, bytes(iota_bytes(10))), 10U);
 
     transport.close_client(id);
     EXPECT_TRUE(transport.is_open(id));
@@ -249,7 +252,7 @@ TEST(FakeTcpTransportTest,
         inside_receive = false;
     });
 
-    transport.deliver_text(id, "GET / HTTP/1.1\r\n\r\n");
+    EXPECT_EQ(transport.deliver_text(id, GET_BARE), GET_BARE.size());
 
     EXPECT_FALSE(disconnect_seen_during_receive);
     EXPECT_TRUE(disconnect_seen);
@@ -295,7 +298,7 @@ TEST(FakeTcpTransportTest,
      CloseServerFromInsideCallbackDefersAllNotifications) {
     FakeTcpTransport transport;
     const ConnectionId first = transport.connect();
-    transport.connect();
+    EXPECT_TRUE(transport.connect().valid());
 
     bool inside_receive = false;
     std::size_t delivered_during_receive = 0;
@@ -313,7 +316,7 @@ TEST(FakeTcpTransportTest,
         inside_receive = false;
     });
 
-    transport.deliver_text(first, "x");
+    EXPECT_EQ(transport.deliver_text(first, ONE_BYTE), ONE_BYTE.size());
 
     EXPECT_EQ(delivered_during_receive, 0U);
     EXPECT_EQ(delivered, 2U);
@@ -324,7 +327,7 @@ TEST(FakeTcpTransportTest,
 TEST(FakeTcpTransportTest, ReentrantFlushDeliversEachDisconnectExactlyOnce) {
     FakeTcpTransport transport;
     const ConnectionId first = transport.connect();
-    transport.connect();
+    EXPECT_TRUE(transport.connect().valid());
 
     std::size_t delivered = 0;
     transport.set_on_disconnect([&](ConnectionId, DisconnectReason) {
@@ -351,7 +354,8 @@ TEST(FakeTcpTransportTest, TeardownQueueOverflowAborts) {
 
     // A checked standard library also aborts on an out-of-range index, but it
     // prints a message first.
-    EXPECT_EXIT(transport.deliver_text(first, "x"),
+    // The delivery aborts, so there is no count to read.
+    EXPECT_EXIT(static_cast<void>(transport.deliver_text(first, "x")),
                 ::testing::KilledBySignal(SIGABRT), "^$");
 }
 

@@ -13,27 +13,30 @@
 
 namespace emb_http {
 
-/// The compile-time interface a limits policy must supply (BR-1..5).
+/// The compile-time interface a limits policy must supply (AR-19, BR-1..5).
+/// Each knob must be std::size_t; signed negatives could pass lower bounds.
+/// A static member is an lvalue in requires, hence const std::size_t&.
 template <typename L>
 concept HttpLimits = requires {
-    { L::MAX_REQUEST_LINE } -> std::convertible_to<std::size_t>;
-    { L::MAX_METHOD } -> std::convertible_to<std::size_t>;
-    { L::MAX_URI } -> std::convertible_to<std::size_t>;
-    { L::MAX_VERSION } -> std::convertible_to<std::size_t>;
-    { L::MAX_HEADER_LINE } -> std::convertible_to<std::size_t>;
-    { L::MAX_HEADERS } -> std::convertible_to<std::size_t>;
-    { L::MAX_REQUEST_HEAD } -> std::convertible_to<std::size_t>;
-    { L::MAX_BUFFERED_BODY } -> std::convertible_to<std::size_t>;
+    { L::MAX_REQUEST_LINE } -> std::same_as<const std::size_t&>;
+    { L::MAX_METHOD } -> std::same_as<const std::size_t&>;
+    { L::MAX_URI } -> std::same_as<const std::size_t&>;
+    { L::MAX_VERSION } -> std::same_as<const std::size_t&>;
+    { L::MAX_HEADER_LINE } -> std::same_as<const std::size_t&>;
+    { L::MAX_HEADERS } -> std::same_as<const std::size_t&>;
+    { L::MAX_REQUEST_HEAD } -> std::same_as<const std::size_t&>;
+    { L::MAX_BUFFERED_BODY } -> std::same_as<const std::size_t&>;
 };
 
-/// The members a sizing profile must supply.
+/// The members a sizing profile must supply (AR-19), typed as the knobs of
+/// HttpLimits are.
 template <typename P>
 concept HttpProfile = HttpLimits<typename P::Limits> && requires {
-    { P::MAX_CONNECTIONS } -> std::convertible_to<std::size_t>;
-    { P::MAX_PENDING_RESPONSES } -> std::convertible_to<std::size_t>;
-    { P::HEAD_CAPACITY } -> std::convertible_to<std::size_t>;
-    { P::GENERATOR_CHUNK } -> std::convertible_to<std::size_t>;
-    { P::RX_CAPACITY } -> std::convertible_to<std::size_t>;
+    { P::MAX_CONNECTIONS } -> std::same_as<const std::size_t&>;
+    { P::MAX_PENDING_RESPONSES } -> std::same_as<const std::size_t&>;
+    { P::HEAD_CAPACITY } -> std::same_as<const std::size_t&>;
+    { P::GENERATOR_CHUNK } -> std::same_as<const std::size_t&>;
+    { P::RX_CAPACITY } -> std::same_as<const std::size_t&>;
 };
 
 /// Default sizes, checked against the transport by HttpService.

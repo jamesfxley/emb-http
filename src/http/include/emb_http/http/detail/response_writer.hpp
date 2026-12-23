@@ -84,7 +84,7 @@ class ResponseWriter {
 
     /// Start emitting a response whose head occupies the first `head_len` bytes
     /// of head_buffer(). Takes the body over from the handler's response.
-    void begin(std::size_t head_len, HTTPResponse& response,
+    void begin(std::size_t head_len, HttpResponse& response,
                Framing framing) noexcept {
         head_len_ = head_len;
         head_sent_ = 0;
@@ -93,7 +93,7 @@ class ResponseWriter {
     }
 
     /// Start emitting a response whose body is caller-owned bytes that outlive
-    /// it, sized by Content-Length. Needs no HTTPResponse, so a boundary
+    /// it, sized by Content-Length. Needs no HttpResponse, so a boundary
     /// response builds none (AR-13).
     void begin(std::size_t head_len,
                std::span<const std::uint8_t> static_body) noexcept {
@@ -161,8 +161,9 @@ class ResponseWriter {
     }
 
     /// Advance the response as far as the transmit ring allows.
-    PumpResult pump(ITcpTransport& transport, ITcpTransport::ConnectionId id,
-                    WriteCounters counters) {
+    [[nodiscard]] PumpResult pump(ITcpTransport& transport,
+                                  ITcpTransport::ConnectionId id,
+                                  WriteCounters counters) {
         // The interim 100 must be fully delivered before any response bytes:
         // interleaving the two heads would corrupt the stream.
         if (continue_pending()) {
@@ -237,9 +238,9 @@ class ResponseWriter {
     }
 
     // Resume a partially accepted interim 100 from its cursor.
-    bool flush_continue(ITcpTransport& transport,
-                        ITcpTransport::ConnectionId id,
-                        WriteCounters counters) {
+    [[nodiscard]] bool flush_continue(ITcpTransport& transport,
+                                      ITcpTransport::ConnectionId id,
+                                      WriteCounters counters) {
         while (continue_sent_bytes_ < CONTINUE_RESPONSE.size()) {
             const std::span<const std::uint8_t> remaining =
                 emb_util::as_bytes(CONTINUE_RESPONSE)
@@ -255,8 +256,9 @@ class ResponseWriter {
         return true;
     }
 
-    bool send_head(ITcpTransport& transport, ITcpTransport::ConnectionId id,
-                   WriteCounters counters) {
+    [[nodiscard]] bool send_head(ITcpTransport& transport,
+                                 ITcpTransport::ConnectionId id,
+                                 WriteCounters counters) {
         while (head_sent_ < head_len_) {
             const std::span<const std::uint8_t> remaining(
                 std::next(head_.data(),
@@ -273,18 +275,18 @@ class ResponseWriter {
         return true;
     }
 
-    PumpResult send_body(ITcpTransport& transport,
-                         ITcpTransport::ConnectionId id,
-                         WriteCounters counters) {
+    [[nodiscard]] PumpResult send_body(ITcpTransport& transport,
+                                       ITcpTransport::ConnectionId id,
+                                       WriteCounters counters) {
         return body_.streaming() ? send_streamed_body(transport, id, counters)
                                  : send_sized_body(transport, id, counters);
     }
 
     // Separate generator output keeps scratch storage off the static and
     // buffered paths.
-    PumpResult send_sized_body(ITcpTransport& transport,
-                               ITcpTransport::ConnectionId id,
-                               WriteCounters counters) {
+    [[nodiscard]] PumpResult send_sized_body(ITcpTransport& transport,
+                                             ITcpTransport::ConnectionId id,
+                                             WriteCounters counters) {
         return body_.is_generator()
                    ? send_sized_generator_body(transport, id, counters)
                    : send_sized_direct_body(transport, id, counters);
@@ -292,9 +294,9 @@ class ResponseWriter {
 
     // Buffered and static bodies are addressable in place: no scratch, no copy
     // beyond the transport's own.
-    PumpResult send_sized_direct_body(ITcpTransport& transport,
-                                      ITcpTransport::ConnectionId id,
-                                      WriteCounters counters) {
+    [[nodiscard]] PumpResult send_sized_direct_body(
+        ITcpTransport& transport, ITcpTransport::ConnectionId id,
+        WriteCounters counters) {
         while (body_sent_ < body_.total()) {
             const std::span<const std::uint8_t> chunk =
                 body_.bytes().subspan(body_sent_, body_.total() - body_sent_);
@@ -310,9 +312,9 @@ class ResponseWriter {
     }
 
     // A lengthed generator produces into scratch, a chunk per pump.
-    PumpResult send_sized_generator_body(ITcpTransport& transport,
-                                         ITcpTransport::ConnectionId id,
-                                         WriteCounters counters) {
+    [[nodiscard]] PumpResult send_sized_generator_body(
+        ITcpTransport& transport, ITcpTransport::ConnectionId id,
+        WriteCounters counters) {
         while (body_sent_ < body_.total()) {
             // Bound the fill by ring credit to avoid generating bytes the ring
             // cannot accept. A transport without a ring reports SIZE_MAX,
@@ -349,9 +351,9 @@ class ResponseWriter {
     // (NR-6).
     // readability-function-cognitive-complexity: framing shares state.
     // NOLINTNEXTLINE(readability-function-cognitive-complexity)
-    PumpResult send_streamed_body(ITcpTransport& transport,
-                                  ITcpTransport::ConnectionId id,
-                                  WriteCounters counters) {
+    [[nodiscard]] PumpResult send_streamed_body(ITcpTransport& transport,
+                                                ITcpTransport::ConnectionId id,
+                                                WriteCounters counters) {
         const bool chunked = framing_ == Framing::CHUNKED;
         while (true) {
             if (generator_drained_) {

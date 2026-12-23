@@ -7,20 +7,24 @@
 
 #include <gtest/gtest.h>
 
+#include "emb_http/config/sizing.hpp"
 #include "emb_http/http/detail/pending_pool.hpp"
 #include "emb_http/http/http_service.hpp"
 #include "emb_http/http/message.hpp"
 #include "emb_http/testing/service_harness.hpp"
 
 using emb_http::Disposition;
-using emb_http::HTTPRequestView;
-using emb_http::HTTPResponse;
+using emb_http::HttpRequestView;
+using emb_http::HttpResponse;
 using emb_http::HttpService;
 using emb_http::RequestId;
 using Harness = emb_http::testing::ServiceHarness;
 using ConnectionId = HttpService::ConnectionId;
 
 namespace {
+
+constexpr std::string_view GET_INLINE =
+    "GET /inline HTTP/1.1\r\nHost: x\r\n\r\n";
 
 constexpr std::string_view GET_DEFER = "GET /defer HTTP/1.1\r\nHost: x\r\n\r\n";
 constexpr std::string_view GET_NOW = "GET /now HTTP/1.1\r\nHost: x\r\n\r\n";
@@ -35,14 +39,15 @@ struct Deferrer {
     std::string body = "late";
     int fills = 0;
 
-    static void fill(void* ctx, HTTPResponse& response) {
+    static void fill(void* ctx, HttpResponse& response) {
         auto* self = static_cast<Deferrer*>(ctx);
         ++self->fills;
-        response.set_body(self->body, "text/plain");
+        EXPECT_EQ(response.set_body(self->body, "text/plain"),
+                  HttpResponse::BodyResult::SET);
     }
 
     HttpService::RequestHandler handler() {
-        return [this](const HTTPRequestView& request, HTTPResponse&) {
+        return [this](const HttpRequestView& request, HttpResponse&) {
             uri_at_dispatch = std::string(request.uri);
             parked.push_back(request.request);
             return Disposition::PENDING;
@@ -59,8 +64,9 @@ struct DeferHarness {
         EXPECT_TRUE(
             harness.service->add_route("GET", "/defer", deferrer.handler()));
         EXPECT_TRUE(harness.service->add_route(
-            "GET", "/now", [](const HTTPRequestView&, HTTPResponse& res) {
-                res.set_body("now", "text/plain");
+            "GET", "/now", [](const HttpRequestView&, HttpResponse& res) {
+                EXPECT_EQ(res.set_body("now", "text/plain"),
+                          HttpResponse::BodyResult::SET);
                 return Disposition::COMPLETE;
             }));
     }
@@ -68,7 +74,7 @@ struct DeferHarness {
     [[nodiscard]] ConnectionId open_and_defer(
         std::string_view request = GET_DEFER) const {
         const ConnectionId id = harness.connect();
-        harness.wire->deliver_text(id, request);
+        EXPECT_EQ(harness.wire->deliver_text(id, request), request.size());
         return id;
     }
 
@@ -76,7 +82,8 @@ struct DeferHarness {
         deferrer.body = std::string(body);
         const bool recorded =
             harness.service->respond(id, &Deferrer::fill, &deferrer);
-        harness.wire->run_pending_completions();
+        // Only a recorded completion signals the transport.
+        EXPECT_EQ(harness.wire->run_pending_completions(), recorded);
         return recorded;
     }
 
@@ -148,8 +155,12 @@ TEST(DeferredTest, PipelinedRequestWaitsForTheDeferralThenIsServed) {
     // The second request must not dispatch while the first is parked.
     // Resetting the parser would invalidate the first request and reorder
     // replies (AR-9).
-    fixture.harness.wire->deliver_text(
-        id, std::string(GET_DEFER) + std::string(GET_NOW));
+    {
+        const std::string request =
+            std::string(GET_DEFER) + std::string(GET_NOW);
+        EXPECT_EQ(fixture.harness.wire->deliver_text(id, request),
+                  request.size());
+    }
 
     EXPECT_EQ(fixture.harness.service->statistics().pending_dispatches, 1U);
     EXPECT_EQ(fixture.harness.wire->sent_text(id), "");
@@ -172,7 +183,7 @@ TEST(DeferredTest, RequestArrivingDuringTheDeferralIsNotDispatched) {
     const std::string parked_uri = fixture.deferrer.uri_at_dispatch;
 
     // Separate delivery re-enters process() with a parked request (AR-9).
-    fixture.harness.wire->deliver_text(id, GET_NOW);
+    EXPECT_EQ(fixture.harness.wire->deliver_text(id, GET_NOW), GET_NOW.size());
 
     // Without the pending guard, the parser presents the first request again.
     // Only the invocation count detects that redispatch.
@@ -203,7 +214,7 @@ TEST(DeferredTest, ParkedDeferralWithBufferedBytesCountsAsWindowThrottle) {
 
     // Bytes held behind a parked handler must count as receive-window
     // throttling until completion or timeout (AR-6, TR-6, OR-1).
-    fixture.harness.wire->deliver_text(id, GET_NOW);
+    EXPECT_EQ(fixture.harness.wire->deliver_text(id, GET_NOW), GET_NOW.size());
 
     EXPECT_GE(fixture.harness.service->statistics().rx_window_throttle_events,
               1U)
@@ -267,7 +278,8 @@ TEST(DeferredTest, CompletionForAnEarlierRequestOnTheSameConnectionIsInert) {
 
     // The ConnectionId is unchanged on keep-alive. Only the RequestId
     // sequence rejects the earlier request's late completion.
-    fixture.harness.wire->deliver_text(id, GET_DEFER);
+    EXPECT_EQ(fixture.harness.wire->deliver_text(id, GET_DEFER),
+              GET_DEFER.size());
     const RequestId second = fixture.last_parked();
     ASSERT_EQ(first.connection, second.connection);
     ASSERT_NE(first.sequence, second.sequence);
@@ -377,15 +389,15 @@ TEST(DeferredTest, HandlerRespondingInlineIsCompletedRatherThanParked) {
     // An async completion source can finish synchronously inside the handler.
     ASSERT_TRUE(harness.service->add_route(
         "GET", "/inline",
-        [&harness, &deferrer](const HTTPRequestView& request, HTTPResponse&) {
+        [&harness, &deferrer](const HttpRequestView& request, HttpResponse&) {
             deferrer.body = "inline";
-            harness.service->respond(request.request, &Deferrer::fill,
-                                     &deferrer);
+            EXPECT_TRUE(harness.service->respond(request.request,
+                                                 &Deferrer::fill, &deferrer));
             return Disposition::PENDING;
         }));
 
     const ConnectionId id = harness.connect();
-    harness.wire->deliver_text(id, "GET /inline HTTP/1.1\r\nHost: x\r\n\r\n");
+    EXPECT_EQ(harness.wire->deliver_text(id, GET_INLINE), GET_INLINE.size());
     harness.flush(id);
 
     const std::string sent = harness.wire->sent_text(id);
@@ -453,12 +465,16 @@ TEST(DeferredTest, SynchronousRequestIsServedWhileEveryDeferralIsHeld) {
 }
 
 TEST(DeferredTest, SynchronousHandlersDoNotAccumulateDeferrals) {
+    static_assert(HttpService::MAX_PENDING < emb_http::MAX_CONNECTIONS);
     DeferHarness fixture;
-    const ConnectionId id = fixture.harness.connect();
-    // A missing synchronous release exhausts the pool before this loop ends.
-    for (int i = 0; i < 50; ++i) {
+    // An entry belongs to a connection, so one that is not released after a
+    // synchronous answer shows only when more connections than entries stay
+    // open: the last request then gets a 503.
+    for (std::size_t i = 0; i <= HttpService::MAX_PENDING; ++i) {
+        const ConnectionId id = fixture.harness.connect();
         const std::string sent = fixture.harness.round_trip(id, GET_NOW);
         ASSERT_NE(sent.find("200 OK"), std::string::npos) << sent;
+        ASSERT_TRUE(fixture.harness.wire->is_open(id));
     }
     EXPECT_EQ(fixture.harness.service->pending_responses(), 0U);
     const auto& stats = fixture.harness.service->statistics();
@@ -470,7 +486,7 @@ TEST(PendingPoolTest, ReleaseDropsTheBodyBufferRatherThanHoldingIt) {
     emb_http::detail::PendingPool<2> pool;
     const ConnectionId id = ConnectionId::make(1, 1);
 
-    HTTPResponse* entry = pool.claim(id);
+    HttpResponse* entry = pool.claim(id);
     ASSERT_NE(entry, nullptr);
     entry->reserve_body(4096);
     ASSERT_GE(entry->body.capacity(), 4096U);
