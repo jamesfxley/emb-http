@@ -32,7 +32,7 @@ class RouteTable {
 
     struct Route {
         emb_util::FixedString<METHOD_CAPACITY + 1> method;
-        emb_util::FixedString<URI_CAPACITY> uri_pattern;
+        emb_util::FixedString<URI_CAPACITY + 1> uri_pattern;
         RequestHandler handler;
     };
 

@@ -42,7 +42,7 @@ DEFAULT_TESTS = ["t1", "t2", "t3", "t4", "t5", "t6", "t8",
 # required figure that is absent or unreadable fails the check (AR-14).
 NOT_APPLICABLE = "not applicable"
 # A check on a required figure that the build cannot measure, such as heap
-# growth under a sanitizer or lock hold in a build that does not sample,
+# growth under a sanitiser or lock hold in a build that does not sample,
 # reports this. It is never a pass and never a failure; the case's other checks
 # decide (AR-14).
 NOT_MEASURED = "not measured"
@@ -1021,7 +1021,7 @@ def t7_soak(cfg):
     # (RR-4, AR-1).
     bound = copied_body_heap_bound(cfg)
     # Post-init growth is required of every adapter (AR-1). A build whose
-    # allocator cannot report it, such as one under a sanitizer, says so, and
+    # allocator cannot report it, such as one under a sanitiser, says so, and
     # the bound is then not measured; the case's other checks decide.
     growth = heap_growth(end_stats)
     heap_ok = within_heap_bound(growth, bound)
@@ -1825,7 +1825,7 @@ def t15_footprint(cfg):
     stats = _safe_stats(cfg)
     # Post-init growth is required of every adapter (AR-1); an unreadable
     # /stats or a missing field fails. A build whose allocator cannot report
-    # it, such as one under a sanitizer, leaves the case not measured: it has
+    # it, such as one under a sanitiser, leaves the case not measured: it has
     # no other check, so it neither passes nor fails.
     growth = heap_growth(stats)
     if is_not_measured(growth):

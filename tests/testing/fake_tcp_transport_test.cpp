@@ -349,8 +349,10 @@ TEST(FakeTcpTransportTest, TeardownQueueOverflowAborts) {
         }
     });
 
+    // A checked standard library also aborts on an out-of-range index, but it
+    // prints a message first.
     EXPECT_EXIT(transport.deliver_text(first, "x"),
-                ::testing::KilledBySignal(SIGABRT), "");
+                ::testing::KilledBySignal(SIGABRT), "^$");
 }
 
 TEST(FakeTcpTransportTest, IsOpenDistinguishesFullRingFromDeadConnection) {
