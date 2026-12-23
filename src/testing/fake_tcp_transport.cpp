@@ -12,6 +12,7 @@
 #include <vector>
 
 #include "emb_http/tcp/tcp_transport.hpp"
+#include "emb_http/testing/detail/client_sim.hpp"
 #include "emb_util/bytes/as_bytes.hpp"
 
 namespace emb_http::testing {

@@ -1,16 +1,16 @@
 // SPDX-License-Identifier: MIT
 #pragma once
 
+/// \file platform.hpp
+/// What a transport adapter supplies to the benchmark routes (AR-14). The
+/// interface names no platform, SDK, network stack or operating-system type.
+
 #include <cstddef>
 #include <cstdint>
 #include <optional>
 #include <span>
 #include <string_view>
 #include <variant>
-
-/// \file platform.hpp
-/// What a transport adapter supplies to the benchmark routes (AR-14). The
-/// interface names no platform, SDK, network stack or operating-system type.
 
 namespace emb_http::bench {
 
@@ -153,13 +153,13 @@ class Platform {
 
     /// Free heap in bytes, when the adapter has such a figure. An adapter
     /// that cannot report it, or a build whose allocator cannot, such as one
-    /// under a sanitizer, returns std::nullopt and never 0.
+    /// under a sanitiser, returns std::nullopt and never 0.
     [[nodiscard]] virtual std::optional<std::uint32_t> free_heap_bytes() const {
         return std::nullopt;
     }
 
     /// Whether this build can measure post-init heap growth. A build whose
-    /// allocator cannot, such as one under a sanitizer, returns false. That
+    /// allocator cannot, such as one under a sanitiser, returns false. That
     /// is neither a growth of 0 nor an omitted optional figure: `GET /stats`
     /// reports `post_init_heap_growth_measured` false and leaves
     /// `post_init_heap_growth_bytes` out, and the driver records the heap

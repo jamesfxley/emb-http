@@ -1,6 +1,10 @@
 // SPDX-License-Identifier: MIT
 #pragma once
 
+/// \file http_parser.hpp
+/// Single-pass, fixed-storage HTTP request parsing across arbitrary byte
+/// splits (BR-1..BR-5, BR-9).
+
 #include <algorithm>
 #include <array>
 #include <cstddef>
@@ -13,23 +17,29 @@
 #include "emb_http/http/headers.hpp"
 #include "emb_util/containers/fixed_string.hpp"
 
-/// \file http_parser.hpp
-/// Single-pass, fixed-storage HTTP request parsing across arbitrary byte
-/// splits (BR-1..BR-5, BR-9).
-
 namespace emb_http {
 
 /// Parser outcome. Non-zero error values are the HTTP status the transport
 /// should return before closing the connection.
 enum class ParseResult : std::uint16_t {
+    /// More bytes are needed.
     INCOMPLETE = 0,
+    /// A whole request has been parsed.
     COMPLETE = 1,
+    /// Malformed syntax or framing (BR-8).
     BAD_REQUEST = 400,
+    /// The body exceeds the buffered cap (BR-5).
     PAYLOAD_TOO_LARGE = 413,
+    /// The request line or URI exceeds its cap (BR-1).
     URI_TOO_LONG = 414,
+    /// An expectation other than 100-continue (NR-5).
     EXPECTATION_FAILED = 417,
+    /// The head, a header line or the header table exceeds its cap (BR-2,
+    /// BR-3, BR-4, BR-7).
     HEADER_FIELDS_TOO_LARGE = 431,
+    /// A transfer coding other than a lone chunked (BR-9).
     NOT_IMPLEMENTED = 501,
+    /// A well-formed HTTP version other than 1.0 or 1.1 (BR-11).
     HTTP_VERSION_NOT_SUPPORTED = 505,
 };
 
@@ -39,7 +49,7 @@ constexpr std::uint16_t FIRST_ERROR_STATUS = 400U;
 
 /// True for an error whose numeric value is the HTTP status the service must
 /// send.
-constexpr bool is_error(ParseResult result) noexcept {
+[[nodiscard]] constexpr bool is_error(ParseResult result) noexcept {
     return static_cast<std::uint16_t>(result) >= FIRST_ERROR_STATUS;
 }
 
@@ -225,7 +235,8 @@ class HttpParser {
 
     /// Classifies each state for byte-budget accounting. A new unclassified
     /// state fails -Wswitch.
-    static constexpr std::uint8_t charge_class(State state) noexcept {
+    [[nodiscard]] static constexpr std::uint8_t charge_class(
+        State state) noexcept {
         switch (state) {
             case State::METHOD:
             case State::START_LF:
@@ -257,7 +268,7 @@ class HttpParser {
         return CHARGE_NONE;
     }
 
-    static constexpr int hex_value(std::uint8_t ch) noexcept {
+    [[nodiscard]] static constexpr int hex_value(std::uint8_t ch) noexcept {
         // No cast: integer promotion already makes each subtraction int, and
         // -Wuseless-cast rejects a redundant one.
         if (ch >= '0' && ch <= '9') {
@@ -274,14 +285,15 @@ class HttpParser {
 
     /// True only for a lone chunked coding. Additional codings must be
     /// rejected with 501 (BR-9).
-    static constexpr bool te_is_chunked_only(std::string_view value) noexcept {
+    [[nodiscard]] static constexpr bool te_is_chunked_only(
+        std::string_view value) noexcept {
         if (value.find(',') != std::string_view::npos) {
             return false;
         }
         return detail::iequals(detail::trim_ows(value), "chunked");
     }
 
-    static constexpr bool is_tchar(std::uint8_t ch) noexcept {
+    [[nodiscard]] static constexpr bool is_tchar(std::uint8_t ch) noexcept {
         if ((ch >= 'a' && ch <= 'z') || (ch >= 'A' && ch <= 'Z') ||
             (ch >= '0' && ch <= '9')) {
             return true;
@@ -308,17 +320,17 @@ class HttpParser {
         }
     }
 
-    static constexpr bool is_uri_char(std::uint8_t ch) noexcept {
+    [[nodiscard]] static constexpr bool is_uri_char(std::uint8_t ch) noexcept {
         return ch > SP && ch < DEL;  // visible ASCII, no space/CTL/DEL
     }
 
     // C0 controls, bare LF and DEL must not appear in field lines. HTAB is
     // allowed; CR is handled as the terminator (RFC 9110 §5.5).
-    static constexpr bool is_field_ctl(std::uint8_t ch) noexcept {
+    [[nodiscard]] static constexpr bool is_field_ctl(std::uint8_t ch) noexcept {
         return (ch < SP && ch != HT) || ch == DEL;
     }
 
-    static bool is_token(std::string_view text) noexcept {
+    [[nodiscard]] static bool is_token(std::string_view text) noexcept {
         if (text.empty()) {
             return false;
         }
@@ -654,7 +666,8 @@ class HttpParser {
 
     // HTTP-version = "HTTP/" DIGIT "." DIGIT (RFC 9112 §2.6): exactly one digit
     // either side of the dot.
-    static bool is_http_version_syntax(std::string_view version) noexcept {
+    [[nodiscard]] static bool is_http_version_syntax(
+        std::string_view version) noexcept {
         constexpr std::string_view PREFIX = "HTTP/";
         if (version.size() != PREFIX.size() + 3U ||
             !version.starts_with(PREFIX)) {
@@ -668,8 +681,9 @@ class HttpParser {
 
     // Unsupported valid versions return 505; malformed version tokens return
     // 400 (RFC 9110 §15.6.6).
-    static ParseResult classify_version(std::string_view version) noexcept {
-        if (version == "HTTP/1.0" || version == "HTTP/1.1") {
+    [[nodiscard]] static ParseResult classify_version(
+        std::string_view version) noexcept {
+        if (version == "HTTP/1.0" || version == detail::HTTP_VERSION_1_1) {
             return ParseResult::COMPLETE;
         }
         return is_http_version_syntax(version)
@@ -756,15 +770,15 @@ class HttpParser {
         head_complete_ = true;  // request line + headers fully parsed
         // No request may carry more than one Host field line, and an HTTP/1.1
         // request must carry one (RFC 9112 §3.2).
-        if (host_count_ > 1U ||
-            (version_.view() == "HTTP/1.1" && host_count_ == 0U)) {
+        if (host_count_ > 1U || (version_.view() == detail::HTTP_VERSION_1_1 &&
+                                 host_count_ == 0U)) {
             fail(ParseResult::BAD_REQUEST);
             return;
         }
         // bugprone-branch-clone: HTTP/1.0 Transfer-Encoding and CL+TE are
         // separate RFC framing faults.
         // NOLINTNEXTLINE(bugprone-branch-clone)
-        if (te_present_ && version_.view() != "HTTP/1.1") {
+        if (te_present_ && version_.view() != detail::HTTP_VERSION_1_1) {
             // HTTP/1.0 Transfer-Encoding must be rejected as faulty framing
             // (RFC 9112 §6.1).
             fail(ParseResult::BAD_REQUEST);

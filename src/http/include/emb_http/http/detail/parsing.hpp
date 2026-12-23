@@ -1,22 +1,26 @@
 // SPDX-License-Identifier: MIT
 #pragma once
 
-#include <cstddef>
-#include <string_view>
-
 /// \file parsing.hpp
 /// Internal byte-scanning helpers for request parsing.
 
+#include <cstddef>
+#include <string_view>
+
 namespace emb_http::detail {
+
+/// The version token of HTTP/1.1.
+inline constexpr std::string_view HTTP_VERSION_1_1 = "HTTP/1.1";
 
 /// ASCII-only lower-case (HTTP field names/tokens are ASCII; std::tolower is
 /// locale-dependent and UB on negative char values).
-constexpr char ascii_to_lower(char ch) noexcept {
+[[nodiscard]] constexpr char ascii_to_lower(char ch) noexcept {
     return (ch >= 'A' && ch <= 'Z') ? static_cast<char>(ch - 'A' + 'a') : ch;
 }
 
 /// Case-insensitive ASCII string compare.
-inline bool iequals(std::string_view lhs, std::string_view rhs) noexcept {
+[[nodiscard]] inline bool iequals(std::string_view lhs,
+                                  std::string_view rhs) noexcept {
     if (lhs.size() != rhs.size()) {
         return false;
     }
@@ -29,7 +33,7 @@ inline bool iequals(std::string_view lhs, std::string_view rhs) noexcept {
 }
 
 /// Strip leading/trailing optional whitespace (SP / HT), RFC 9110 OWS.
-inline std::string_view trim_ows(std::string_view text) noexcept {
+[[nodiscard]] inline std::string_view trim_ows(std::string_view text) noexcept {
     while (!text.empty() && (text.front() == ' ' || text.front() == '\t')) {
         text.remove_prefix(1);
     }
@@ -41,8 +45,8 @@ inline std::string_view trim_ows(std::string_view text) noexcept {
 
 /// True when a comma-separated header list (e.g. Connection) contains `token`
 /// as a whole element, case-insensitively, ignoring OWS around each element.
-inline bool header_contains_token(std::string_view header_value,
-                                  std::string_view token) noexcept {
+[[nodiscard]] inline bool header_contains_token(
+    std::string_view header_value, std::string_view token) noexcept {
     std::size_t start = 0;
     while (start < header_value.size()) {
         while (start < header_value.size() &&

@@ -1,6 +1,11 @@
 // SPDX-License-Identifier: MIT
 #pragma once
 
+/// \file bench.hpp
+/// The benchmark routes every adapter serves, so one driver measures them all
+/// (AR-14). Measured values differ between adapters; the routes and the
+/// quantities they report do not.
+
 #include <array>
 #include <cstddef>
 #include <cstdint>
@@ -8,11 +13,6 @@
 #include "emb_http/bench/platform.hpp"
 #include "emb_http/http/http_service.hpp"
 #include "emb_http/http/message.hpp"
-
-/// \file bench.hpp
-/// The benchmark routes every adapter serves, so one driver measures them all
-/// (AR-14). Measured values differ between adapters; the routes and the
-/// quantities they report do not.
 
 namespace emb_http::bench {
 

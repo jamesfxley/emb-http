@@ -1,6 +1,9 @@
 // SPDX-License-Identifier: MIT
 #pragma once
 
+/// \file body_source.hpp
+/// Storage and length for the response body in flight.
+
 #include <algorithm>
 #include <cstddef>
 #include <cstdint>
@@ -9,11 +12,10 @@
 
 #include "emb_http/http/message.hpp"
 
-/// \file body_source.hpp
-/// Storage and length for the response body in flight.
-
 namespace emb_http::detail {
 
+/// The body of the response in flight, whichever of the three sources holds
+/// it.
 class BodySource {
    public:
     using Mode = HTTPResponse::BodyMode;
@@ -30,16 +32,15 @@ class BodySource {
         switch (mode_) {
             case Mode::STATIC_VIEW:
                 static_ = response.static_body.bytes();
-                break;
+                return;
             case Mode::GENERATOR:
                 generator_ = response.generator;
                 context_ = response.generator_ctx;
-                break;
+                return;
             case Mode::BUFFERED:
-            default:
-                owned_.swap(response.body);
                 break;
         }
+        owned_.swap(response.body);
     }
 
     /// Serve caller-owned bytes that outlive the response, without an
@@ -88,9 +89,9 @@ class BodySource {
             case Mode::BUFFERED:
                 return owned_;
             case Mode::GENERATOR:
-            default:
-                return {};
+                break;
         }
+        return {};
     }
 
     /// Generate bytes at offset, returning at most out.size() bytes.

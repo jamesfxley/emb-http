@@ -1,6 +1,9 @@
 // SPDX-License-Identifier: MIT
 #pragma once
 
+/// \file headers.hpp
+/// HTTPHeaders, the fixed-capacity header collection (BR-2, BR-3, BR-7).
+
 #include <array>
 #include <cstddef>
 #include <span>
@@ -16,19 +19,19 @@ namespace emb_http {
 /// caps are profile knobs carried by the config module.
 class HTTPHeaders {
    private:
-    static constexpr size_t INLINE_CAPACITY = 16;
+    static constexpr std::size_t INLINE_CAPACITY = 16;
 
    public:
     /// Usable header-name capacity in characters. A consumer must be able to
     /// check its compiled value with ProfileBinding.
-    static constexpr size_t MAX_HEADER_NAME = EMB_HTTP_MAX_HEADER_NAME;
+    static constexpr std::size_t MAX_HEADER_NAME = EMB_HTTP_MAX_HEADER_NAME;
 
     /// Usable header-value capacity in characters, including values exactly
     /// at the cap.
-    static constexpr size_t MAX_HEADER_VALUE = EMB_HTTP_MAX_HEADER_VALUE;
+    static constexpr std::size_t MAX_HEADER_VALUE = EMB_HTTP_MAX_HEADER_VALUE;
 
     /// Header slots available to the parser.
-    static constexpr size_t MAX_HEADERS = INLINE_CAPACITY;
+    static constexpr std::size_t MAX_HEADERS = INLINE_CAPACITY;
 
     // One byte over the advertised cap for emb_util::FixedString's terminator,
     // so a name or value of exactly MAX_HEADER_* characters is stored whole.
@@ -103,7 +106,7 @@ class HTTPHeaders {
     }
 
     /// Headers stored, at most MAX_HEADERS.
-    [[nodiscard]] size_t size() const noexcept { return size_; }
+    [[nodiscard]] std::size_t size() const noexcept { return size_; }
 
     /// The stored headers in insertion order. Invalidated by any mutating call.
     [[nodiscard]] std::span<const Header> entries() const noexcept {
@@ -118,10 +121,10 @@ class HTTPHeaders {
 
    private:
     std::array<Header, INLINE_CAPACITY> inline_headers_{};
-    size_t size_ = 0;
+    std::size_t size_ = 0;
 
-    Header* find(std::string_view name) {
-        for (size_t i = 0; i < size_; ++i) {
+    [[nodiscard]] Header* find(std::string_view name) {
+        for (std::size_t i = 0; i < size_; ++i) {
             if (detail::iequals(inline_headers_.at(i).name.view(), name)) {
                 return &inline_headers_.at(i);
             }
@@ -130,7 +133,7 @@ class HTTPHeaders {
     }
 
     [[nodiscard]] const Header* find(std::string_view name) const {
-        for (size_t i = 0; i < size_; ++i) {
+        for (std::size_t i = 0; i < size_; ++i) {
             if (detail::iequals(inline_headers_.at(i).name.view(), name)) {
                 return &inline_headers_.at(i);
             }

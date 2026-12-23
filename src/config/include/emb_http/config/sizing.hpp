@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: MIT
 #pragma once
 
-#include <cstddef>
-#include <cstdint>
-
 /// \file sizing.hpp
 /// Build-wide capacities. Every translation unit must see identical values.
+
+#include <cstddef>
+#include <cstdint>
 
 namespace emb_http {
 

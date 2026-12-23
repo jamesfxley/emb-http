@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: MIT
 #pragma once
 
+/// \file limits.hpp
+/// Parser capacity policies. A replacement must satisfy HttpLimits (BR-1..5).
+
 #include <cstddef>
 
 #include "emb_http/config/sizing.hpp"
-
-/// \file limits.hpp
-/// Parser capacity policies. A replacement must satisfy HttpLimits (BR-1..5).
 
 namespace emb_http {
 

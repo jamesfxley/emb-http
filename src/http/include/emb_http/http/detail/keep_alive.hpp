@@ -1,28 +1,25 @@
 // SPDX-License-Identifier: MIT
 #pragma once
 
+/// \file keep_alive.hpp
+/// Internal HTTP persistence negotiation (NR-2).
+
 #include <cstdint>
 #include <string_view>
 
 #include "emb_http/http/detail/parsing.hpp"
 
-/// \file keep_alive.hpp
-/// Internal HTTP persistence negotiation (NR-2).
-
 namespace emb_http::detail {
 
-inline constexpr std::string_view HTTP_VERSION_1_1 = "HTTP/1.1";
 inline constexpr std::string_view CONNECTION_CLOSE = "close";
 inline constexpr std::string_view CONNECTION_KEEP_ALIVE = "keep-alive";
 
 /// Decide persistence from configuration, version and Connection headers. The
 /// request cap applies last.
-inline bool keep_alive_allowed(bool enabled,
-                               std::string_view request_connection,
-                               std::string_view request_version,
-                               std::string_view response_connection,
-                               std::uint32_t requests_served,
-                               std::uint32_t max_requests) noexcept {
+[[nodiscard]] inline bool keep_alive_allowed(
+    bool enabled, std::string_view request_connection,
+    std::string_view request_version, std::string_view response_connection,
+    std::uint32_t requests_served, std::uint32_t max_requests) noexcept {
     if (!enabled) {
         return false;
     }

@@ -12,6 +12,7 @@ target_sources(emb_http_tcp INTERFACE
         include/emb_http/tcp/connection_id.hpp
         # TransportBase is installed for downstream transport implementations.
         include/emb_http/tcp/transport_base.hpp
+        include/emb_http/tcp/detail/completion_lock.hpp
         include/emb_http/tcp/detail/slot_table.hpp
         include/emb_http/tcp/detail/timeout_scheduler.hpp
 )

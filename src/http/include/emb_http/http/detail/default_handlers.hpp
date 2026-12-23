@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: MIT
 #pragma once
 
-#include "emb_http/http/message.hpp"
-
 /// \file default_handlers.hpp
 /// Internal welcome and 404 handlers.
+
+#include "emb_http/http/message.hpp"
 
 namespace emb_http::detail {
 

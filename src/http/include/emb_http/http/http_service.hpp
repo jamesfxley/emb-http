@@ -1,6 +1,10 @@
 // SPDX-License-Identifier: MIT
 #pragma once
 
+/// \file http_service.hpp
+/// HTTP service over a host-safe transport, with resumable output and
+/// explicit boundary errors (AR-5, BR-1..BR-11, BR-12, BR-13, BR-14).
+
 #include <array>
 #include <cstddef>
 #include <cstdint>
@@ -19,10 +23,6 @@
 #include "emb_http/http/message.hpp"
 #include "emb_http/http/route_table.hpp"
 #include "emb_http/tcp/tcp_transport.hpp"
-
-/// \file http_service.hpp
-/// HTTP service over a host-safe transport, with resumable output and
-/// explicit boundary errors (AR-5, BR-1..BR-11, BR-12, BR-13, BR-14).
 
 namespace emb_http {
 
@@ -219,7 +219,7 @@ class HttpService : private ITransportEvents {
 
     /// Reports sizes from the caller translation unit. A function body can
     /// measure Conn after the class is complete.
-    static constexpr ProfileBinding caller_binding() noexcept;
+    [[nodiscard]] static constexpr ProfileBinding caller_binding() noexcept;
 
     /// Abort on incompatible caller and library layouts. Do not pass binding
     /// explicitly.
@@ -398,7 +398,7 @@ class HttpService : private ITransportEvents {
     void complete_deferred(Conn& conn, RequestId id, ResponseFiller fill,
                            void* ctx);
 
-    Conn* conn_for(ConnectionId id);
+    [[nodiscard]] Conn* conn_for(ConnectionId id);
     void process(Conn& conn, ConnectionId id);
     // Request views are rebuilt over parser storage retained during a
     // deferral.

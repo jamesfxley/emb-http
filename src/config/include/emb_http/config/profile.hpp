@@ -1,15 +1,15 @@
 // SPDX-License-Identifier: MIT
 #pragma once
 
+/// \file profile.hpp
+/// Compile-time limits, buffer capacities and connection counts for
+/// HttpService.
+
 #include <concepts>
 #include <cstddef>
 
 #include "emb_http/config/limits.hpp"
 #include "emb_http/config/sizing.hpp"
-
-/// \file profile.hpp
-/// Compile-time limits, buffer capacities and connection counts for
-/// HttpService.
 
 namespace emb_http {
 

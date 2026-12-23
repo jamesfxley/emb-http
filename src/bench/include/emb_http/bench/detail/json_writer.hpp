@@ -1,14 +1,14 @@
 // SPDX-License-Identifier: MIT
 #pragma once
 
+/// \file json_writer.hpp
+/// Fixed-buffer JSON object writer for the bench routes (AR-14). It allocates
+/// nothing and includes no platform header.
+
 #include <cstddef>
 #include <cstdint>
 #include <span>
 #include <string_view>
-
-/// \file json_writer.hpp
-/// Fixed-buffer JSON object writer for the bench routes (AR-14). It allocates
-/// nothing and includes no platform header.
 
 namespace emb_http::bench::detail {
 

@@ -1,6 +1,9 @@
 // SPDX-License-Identifier: MIT
 #pragma once
 
+/// \file message.hpp
+/// The request view, the response and the handler types (AR-9, AR-11).
+
 #include <cstddef>
 #include <cstdint>
 #include <functional>
@@ -114,28 +117,28 @@ class StaticBody {
 /// A copied body over MAX_BUFFERED_BODY receives a fixed 500 (BR-14).
 struct HTTPResponse {
     /// 200. The default status.
-    static constexpr uint16_t STATUS_OK = 200U;
+    static constexpr std::uint16_t STATUS_OK = 200U;
     /// 400, for a malformed request line, header or chunk framing.
-    static constexpr uint16_t STATUS_BAD_REQUEST = 400U;
+    static constexpr std::uint16_t STATUS_BAD_REQUEST = 400U;
     /// 404, for a request target no route matches.
-    static constexpr uint16_t STATUS_NOT_FOUND = 404U;
+    static constexpr std::uint16_t STATUS_NOT_FOUND = 404U;
     /// 405, for a target that exists under a different method.
-    static constexpr uint16_t STATUS_METHOD_NOT_ALLOWED = 405U;
+    static constexpr std::uint16_t STATUS_METHOD_NOT_ALLOWED = 405U;
     /// 413, for a body over the profile's MAX_BUFFERED_BODY (BR-5).
-    static constexpr uint16_t STATUS_PAYLOAD_TOO_LARGE = 413U;
+    static constexpr std::uint16_t STATUS_PAYLOAD_TOO_LARGE = 413U;
     /// 414, for a request line or URI over its cap (BR-1).
-    static constexpr uint16_t STATUS_URI_TOO_LONG = 414U;
+    static constexpr std::uint16_t STATUS_URI_TOO_LONG = 414U;
     /// 417, for an Expect the server cannot satisfy (NR-5).
-    static constexpr uint16_t STATUS_EXPECTATION_FAILED = 417U;
+    static constexpr std::uint16_t STATUS_EXPECTATION_FAILED = 417U;
     /// 431 for a header line, count or total exceeding capacity (BR-2, BR-3,
     /// AR-1).
-    static constexpr uint16_t STATUS_HEADER_FIELDS_TOO_LARGE = 431U;
+    static constexpr std::uint16_t STATUS_HEADER_FIELDS_TOO_LARGE = 431U;
     /// 501, for a transfer coding or method the server does not implement.
-    static constexpr uint16_t STATUS_NOT_IMPLEMENTED = 501U;
+    static constexpr std::uint16_t STATUS_NOT_IMPLEMENTED = 501U;
     /// 505, for an HTTP version this server does not speak.
-    static constexpr uint16_t STATUS_VERSION_NOT_SUPPORTED = 505U;
+    static constexpr std::uint16_t STATUS_VERSION_NOT_SUPPORTED = 505U;
     /// Usable reason-phrase capacity in characters, excluding the terminator.
-    static constexpr size_t STATUS_TEXT_CAPACITY = 32U;
+    static constexpr std::size_t STATUS_TEXT_CAPACITY = 32U;
 
     /// Unknown body length, framed as chunked for HTTP/1.1 or close-delimited
     /// for HTTP/1.0 (NR-6).
@@ -144,7 +147,11 @@ struct HTTPResponse {
     /// Body source. STATIC_VIEW avoids the STATIC macro that some embedded
     /// platform headers define, which a host build would not catch. Do not
     /// rename it STATIC.
-    enum class BodyMode : std::uint8_t { BUFFERED, STATIC_VIEW, GENERATOR };
+    enum class BodyMode : std::uint8_t {
+        BUFFERED,     ///< Bytes copied into `body`.
+        STATIC_VIEW,  ///< Caller-owned bytes in `static_body`.
+        GENERATOR,    ///< Bytes produced by `generator` as they are sent.
+    };
 
     /// Fills out at offset and returns bytes written, positive before the
     /// known end. The producer must be a pure function of offset so partial
@@ -153,7 +160,7 @@ struct HTTPResponse {
                                           std::span<std::uint8_t> out);
 
     /// Status code sent on the status line.
-    uint16_t status_code = STATUS_OK;
+    std::uint16_t status_code = STATUS_OK;
     /// Reason phrase sent after the code. Truncated at STATUS_TEXT_CAPACITY.
     emb_util::FixedString<STATUS_TEXT_CAPACITY + 1> status_text =
         emb_util::FixedString<STATUS_TEXT_CAPACITY + 1>::truncated("OK");
@@ -203,13 +210,13 @@ struct HTTPResponse {
             case BodyMode::GENERATOR:
                 return generator_length;
             case BodyMode::BUFFERED:
-            default:
-                return body.size();
+                break;
         }
+        return body.size();
     }
 
     /// Reserve capacity for the response body to minimise reallocations.
-    void reserve_body(size_t size) { body.reserve(size); }
+    void reserve_body(std::size_t size) { body.reserve(size); }
 
     /// Reset the response and release copied storage (AR-9, AR-1).
     void reset() {

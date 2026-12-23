@@ -1,6 +1,10 @@
 // SPDX-License-Identifier: MIT
 #pragma once
 
+/// \file response_writer.hpp
+/// Resumable response output. The caller selects chunked or close-delimited
+/// framing for unknown-length bodies (NR-6).
+
 #include <algorithm>
 #include <array>
 #include <cstddef>
@@ -13,10 +17,6 @@
 #include "emb_http/http/message.hpp"
 #include "emb_http/tcp/tcp_transport.hpp"
 #include "emb_util/bytes/as_bytes.hpp"
-
-/// \file response_writer.hpp
-/// Resumable response output. The caller selects chunked or close-delimited
-/// framing for unknown-length bodies (NR-6).
 
 namespace emb_http::detail {
 
@@ -54,6 +54,8 @@ enum class PumpResult : std::uint8_t {
     DEAD,
 };
 
+/// Sends one response, head then body, resuming where backpressure stopped it
+/// (AR-5).
 template <std::size_t HeadCapacity, std::size_t GeneratorChunk>
 class ResponseWriter {
    public:
@@ -76,7 +78,9 @@ class ResponseWriter {
     };
 
     /// Head storage for the caller to serialise before begin().
-    std::span<std::uint8_t> head_buffer() noexcept { return head_; }
+    [[nodiscard]] std::span<std::uint8_t> head_buffer() noexcept {
+        return head_;
+    }
 
     /// Start emitting a response whose head occupies the first `head_len` bytes
     /// of head_buffer(). Takes the body over from the handler's response.
@@ -151,8 +155,8 @@ class ResponseWriter {
 
     /// Why a send accepted nothing: backpressure (retry on writable) or a
     /// connection that no longer exists (stop).
-    static PumpResult stalled_or_dead(const ITcpTransport& transport,
-                                      ITcpTransport::ConnectionId id) {
+    [[nodiscard]] static PumpResult stalled_or_dead(
+        const ITcpTransport& transport, ITcpTransport::ConnectionId id) {
         return transport.is_open(id) ? PumpResult::STALLED : PumpResult::DEAD;
     }
 

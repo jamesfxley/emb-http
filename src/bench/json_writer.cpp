@@ -22,7 +22,7 @@ constexpr unsigned char FIRST_PRINTABLE = ' ';
 constexpr unsigned HEX_BASE = 16;
 constexpr std::size_t NUMBER_CAPACITY = 20;
 
-char hex_digit(unsigned value) noexcept {
+[[nodiscard]] char hex_digit(unsigned value) noexcept {
     constexpr std::string_view DIGITS = "0123456789abcdef";
     return DIGITS[value];
 }
