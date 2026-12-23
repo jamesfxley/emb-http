@@ -12,7 +12,7 @@ covers build inputs.
 
 <!-- example: setting_up -->
 ```cpp
-#include <emb_http/emb_http.hpp>
+#include "emb_http/emb_http.hpp"
 
 auto server = std::make_unique<emb_http::HttpService>(make_transport());
 const bool routed = server->add_route(
@@ -375,7 +375,7 @@ Inject `FakeTcpTransport` to exercise the service without a network:
 
 <!-- example: host_testing -->
 ```cpp
-#include <emb_http/testing/fake_tcp_transport.hpp>
+#include "emb_http/testing/fake_tcp_transport.hpp"
 
 auto transport = std::make_unique<emb_http::testing::FakeTcpTransport>();
 auto* wire = transport.get();

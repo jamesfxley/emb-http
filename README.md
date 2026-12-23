@@ -47,7 +47,7 @@ An installed package is found with `find_package(emb_http CONFIG REQUIRED)`.
 
 <!-- example: readme_quick_start -->
 ```cpp
-#include <emb_http/emb_http.hpp>
+#include "emb_http/emb_http.hpp"
 
 // make_transport() returns the transport adapter's ITcpTransport.
 auto server = std::make_unique<emb_http::HttpService>(make_transport());

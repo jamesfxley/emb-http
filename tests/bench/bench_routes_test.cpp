@@ -1,7 +1,5 @@
 // SPDX-License-Identifier: MIT
 // The bench routes over the fake transport and a fake platform (AR-14).
-#include <gtest/gtest.h>
-
 #include <cstddef>
 #include <cstdint>
 #include <limits>
@@ -9,6 +7,8 @@
 #include <string>
 #include <string_view>
 #include <vector>
+
+#include <gtest/gtest.h>
 
 #include "emb_http/bench/bench.hpp"
 #include "emb_http/bench/platform.hpp"

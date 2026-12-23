@@ -1,8 +1,6 @@
 // SPDX-License-Identifier: MIT
 #include "emb_http/util/tx_ring.hpp"
 
-#include <gtest/gtest.h>
-
 #include <algorithm>
 #include <array>
 #include <cstddef>
@@ -11,6 +9,8 @@
 #include <numeric>
 #include <span>
 #include <vector>
+
+#include <gtest/gtest.h>
 
 using emb_http::TxRing;
 
