@@ -23,7 +23,7 @@ namespace emb_http::testing {
 
 /// Host transport with bounded send and receive credit. Shared slots and
 /// teardown come from TransportBase (AR-4).
-class FakeTcpTransport
+class FakeTcpTransport final
     : public tcp::TransportBase<detail::ClientSim,
                                 ::emb_http::MAX_CONNECTIONS> {
    public:
@@ -236,7 +236,7 @@ class FakeTcpTransport
 
    private:
     /// Forwards each transport event to whichever lambda a test registered.
-    class LambdaEvents : public ITransportEvents {
+    class LambdaEvents final : public ITransportEvents {
        public:
         void on_connect(ConnectionId client) override {
             if (connect) {

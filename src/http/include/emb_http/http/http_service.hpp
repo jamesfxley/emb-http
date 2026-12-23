@@ -57,7 +57,7 @@ struct ProfileBinding {
 /// HTTP service with fixed slot buffers. After start() only copied bodies
 /// allocate, within a bound (AR-1).
 /// Handlers complete inline or resolve later through respond() (AR-9).
-class HttpService : private ITransportEvents {
+class HttpService final : private ITransportEvents {
    private:
     /// The selected sizing policy. A replacement must satisfy HttpProfile.
     using Profile = EMB_HTTP_ACTIVE_PROFILE;
