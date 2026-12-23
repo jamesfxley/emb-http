@@ -288,11 +288,10 @@ class HttpService : private ITransportEvents {
 
     /// Record a completion without allocation or sending, from any context
     /// (AR-9).
-    /// ctx must outlive fill(). A stale or duplicate id returns false without
-    /// running fill (TR-6, AR-4).
-    /// A true return records the completion; delivery needs
-    /// signal_completion() or on_poll(). Inline completion before returning
-    /// PENDING is supported.
+    /// ctx must outlive fill(). A stale or duplicate id, or a null fill,
+    /// returns false and records nothing (TR-6, AR-4, AR-17). A true return
+    /// records the completion; delivery needs signal_completion() or on_poll().
+    /// Inline completion before returning PENDING is supported.
     bool respond(RequestId id, ResponseFiller fill, void* ctx);
 
     /// Live count of connections parked awaiting respond() (BR-12), against

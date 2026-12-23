@@ -161,7 +161,8 @@ small policies to reach each boundary.
 AR-17 states the error contract. Distinct causes that call for different
 recovery belong in the return type. `respond()` gives one false value for an
 expired, reset, stopped, superseded, duplicate or invalid request (AR-4):
-the caller has nothing to retry in any of them.
+the caller has nothing to retry in any of them. A null filler is also refused,
+and leaves the request pending.
 
 Content-Type setters report header-capacity failure to the handler, since a
 client can interpret an untyped body differently. Static and generator setters
