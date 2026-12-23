@@ -10,8 +10,10 @@
 #include <string_view>
 #include <utility>
 
+#include "emb_http/config/sizing.hpp"
 #include "emb_http/emb_http.hpp"
 #include "emb_http/tcp/transport_base.hpp"
+#include "emb_util/bytes/as_bytes.hpp"
 
 namespace {
 

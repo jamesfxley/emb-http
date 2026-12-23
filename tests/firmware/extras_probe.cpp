@@ -22,7 +22,10 @@ class ProbePlatform final : public emb_http::bench::Platform {
     void reset_counters() override {}
 
     [[nodiscard]] emb_http::bench::BuildIdentity identity() const override {
-        return {"0", "probe", "default", "Release"};
+        return {.version = "0",
+                .board = "probe",
+                .profile = "default",
+                .build_type = "Release"};
     }
 
     [[nodiscard]] bool heap_growth_measurable() const override { return false; }
