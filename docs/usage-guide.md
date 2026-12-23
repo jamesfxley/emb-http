@@ -237,12 +237,12 @@ specification).
 
 1. Link `emb_http::bench`. It is not part of `emb_http::core`, so a firmware
    image that does not benchmark does not carry it.
-2. Implement `emb_http::bench::Platform`. These members are pure virtual, so
+2. Implement `emb_http::bench::IPlatform`. These members are pure virtual, so
    every adapter supplies them and the bench judges the same things on each:
    the uptime in milliseconds, a CPU burn of a number of microseconds, the
    reset of the adapter's resettable counters (which also restarts
    heap-growth tracking), the build identity (version, board, profile and
-   build type, each at most `Platform::MAX_INFO_TEXT_BYTES` bytes), post-init
+   build type, each at most `IPlatform::MAX_INFO_TEXT_BYTES` bytes), post-init
    heap growth (`heap_growth_measurable()` and
    `post_init_heap_growth_bytes()`), `transport_stats()` (whose
    `alloc_failures` is required), lock-hold timing, receive timing, and
@@ -256,9 +256,9 @@ specification).
    0), the pools and the `tcp` counters in `transport_stats()`, the
    transport's connection capacity and retransmission timeout, and
    adapter-specific
-   `/info` entries (at most `Platform::MAX_INFO_PAIRS` of them, each key at
-   most `Platform::MAX_INFO_KEY_BYTES` and each text value at most
-   `Platform::MAX_INFO_TEXT_BYTES` bytes, none needing a JSON escape, so
+   `/info` entries (at most `IPlatform::MAX_INFO_PAIRS` of them, each key at
+   most `IPlatform::MAX_INFO_KEY_BYTES` and each text value at most
+   `IPlatform::MAX_INFO_TEXT_BYTES` bytes, none needing a JSON escape, so
    `/info` fits its 2048-byte buffer with every optional field present).
 3. Construct a `Bench` over the service and the platform. It holds both by
    reference and registers handlers that refer to itself, so it stays at a

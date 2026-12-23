@@ -13,7 +13,7 @@
 
 namespace {
 
-class ProbePlatform final : public emb_http::bench::Platform {
+class ProbePlatform final : public emb_http::bench::IPlatform {
    public:
     [[nodiscard]] std::uint32_t uptime_ms() const override { return 0; }
 

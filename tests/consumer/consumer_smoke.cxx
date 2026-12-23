@@ -81,7 +81,7 @@ class ConsumerTransport
 
 // A downstream adapter must be able to implement the bench's platform from
 // the installed package alone (AR-14).
-class ConsumerPlatform final : public emb_http::bench::Platform {
+class ConsumerPlatform final : public emb_http::bench::IPlatform {
    public:
     [[nodiscard]] std::uint32_t uptime_ms() const override { return 0; }
 
