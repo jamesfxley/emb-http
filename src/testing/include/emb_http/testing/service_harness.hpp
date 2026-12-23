@@ -4,7 +4,6 @@
 /// \file service_harness.hpp
 /// A service and accessible fake transport for host tests.
 
-#include <cassert>
 #include <cstddef>
 #include <cstdint>
 #include <cstdlib>
@@ -53,11 +52,8 @@ struct ServiceHarness {
     }
 
     /// Acknowledge queued bytes until output drains, driving writable events.
+    /// Abort if it has not drained after FLUSH_LIMIT rounds.
     void flush(ITcpTransport::ConnectionId id) const {
-        // Bound retries so a stuck writer fails an assertion instead of
-        // hanging.
-        // The installed header must not require a test framework, so it uses
-        // assert().
         for (int i = 0; i < FLUSH_LIMIT && wire->is_open(id); ++i) {
             const std::size_t inflight = wire->send_inflight(id);
             if (inflight == 0) {
@@ -65,15 +61,17 @@ struct ServiceHarness {
             }
             wire->deliver_ack(id, inflight);
         }
-        assert(!wire->is_open(id) &&
-               "ServiceHarness::flush: the writer did not drain within "
-               "FLUSH_LIMIT acknowledgement rounds");
+        // The installed header must not require a test framework, and assert()
+        // would let a Release build return a partial response.
+        if (wire->is_open(id)) {
+            std::abort();
+        }
     }
 
     /// Deliver a request, drain the response, and return everything written to
     /// this connection so far. Abort if the receive window or a closed
-    /// connection cuts the request short: the text would then hold only the
-    /// answers to earlier requests.
+    /// connection cuts the request short, because the text need not then answer
+    /// it. For a request larger than the window, call deliver_text() instead.
     [[nodiscard]] std::string round_trip(ITcpTransport::ConnectionId id,
                                          std::string_view request) const {
         if (wire->deliver_text(id, request) != request.size()) {
@@ -84,7 +82,7 @@ struct ServiceHarness {
     }
 
     /// Acknowledgement rounds flush() performs before giving up, so a writer
-    /// that never drains fails the test by assertion rather than by hanging it.
+    /// that never drains aborts the test rather than hanging it.
     static constexpr int FLUSH_LIMIT = 100000;
 };
 
