@@ -40,14 +40,15 @@ flash_kib = 104
 [ci.axes]
 profile = "EMB_HTTP_PROFILE"
 
+# Each sizing profile builds with each of House's two default build cells.
 [[ci.require]]
 group = "build"
-matrix = { build_type = ["Debug", "Release"], sanitize = ["address", "thread"], profile = ["default", "p8-rp2350"] }
-
-[[ci.require]]
-group = "lint"
-matrix = { sanitize = ["address", "thread"] }
-prepare = ["python3 dev.py build --configure-only"]
+matrix = { include = [
+  { build_type = "Debug", sanitize = "address", profile = "default" },
+  { build_type = "Debug", sanitize = "address", profile = "p8-rp2350" },
+  { build_type = "Release", sanitize = "thread", profile = "default" },
+  { build_type = "Release", sanitize = "thread", profile = "p8-rp2350" },
+] }
 
 [sync]
 files = [".clang-format", ".clang-tidy", ".clangd", ".editorconfig", ".gitattributes", ".gitignore", ".github/ISSUE_TEMPLATE/config.yml", ".github/ISSUE_TEMPLATE/defect.yml", ".github/pull_request_template.md", ".github/workflows/ci.yml", ".devcontainer/devcontainer.json", "cmake/house_bootstrap.cmake", "dev.py"]

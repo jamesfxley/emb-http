@@ -59,10 +59,14 @@
     "strategy":
       "fail-fast": false
       "matrix":
-        "sanitize":
-          - "address"
-          - "thread"
+        "include":
+          - {"lint_tree": "all", "sanitize": "address"}
+          - {"lint_tree": "cross-m33"}
+          - {"lint_tree": "sanitize", "sanitize": "address"}
+          - {"lint_tree": "sanitize", "sanitize": "thread"}
+          - {"lint_tree": "fuzz"}
     "env":
+      "HOUSE_MATRIX_LINT_TREE": "${{ matrix.lint_tree }}"
       "HOUSE_MATRIX_SANITIZE": "${{ matrix.sanitize }}"
   "check_build":
     "runs-on": "ubuntu-26.04"
@@ -80,15 +84,11 @@
     "strategy":
       "fail-fast": false
       "matrix":
-        "build_type":
-          - "Debug"
-          - "Release"
-        "sanitize":
-          - "address"
-          - "thread"
-        "profile":
-          - "default"
-          - "p8-rp2350"
+        "include":
+          - {"build_type": "Debug", "sanitize": "address", "profile": "default"}
+          - {"build_type": "Debug", "sanitize": "address", "profile": "p8-rp2350"}
+          - {"build_type": "Release", "sanitize": "thread", "profile": "default"}
+          - {"build_type": "Release", "sanitize": "thread", "profile": "p8-rp2350"}
     "env":
       "HOUSE_MATRIX_BUILD_TYPE": "${{ matrix.build_type }}"
       "HOUSE_MATRIX_SANITIZE": "${{ matrix.sanitize }}"
