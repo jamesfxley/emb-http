@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: MIT
 #include "emb_http/tcp/detail/slot_table.hpp"
 
-#include <gtest/gtest.h>
-
 #include <vector>
+
+#include <gtest/gtest.h>
 
 #include "emb_http/tcp/connection_id.hpp"
 

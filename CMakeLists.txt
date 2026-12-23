@@ -1,10 +1,11 @@
+# SPDX-License-Identifier: MIT
 cmake_minimum_required(VERSION 3.26)
 
 include(cmake/house_bootstrap.cmake)
 
 project(emb_http VERSION 0.1.1 LANGUAGES CXX)
 
-house_cxx_common_settings(OFF)
+house_cxx_common_settings(${CMAKE_CROSSCOMPILING})
 
 # Every compiled source is owned, so -Werror applies to all of them.
 house_cxx_add_strict_target(emb_http_strict)
@@ -26,6 +27,18 @@ house_cxx_declare_tests_option(EMB_HTTP)
 # unavailable.
 house_cxx_declare_fuzzers_option(EMB_HTTP)
 
+# The cross probe links the library freestanding and supplies the footprint
+# image (AR-15). It defaults on only for a top-level cross build.
+house_cxx_declare_probe_option(EMB_HTTP)
+
+# The probe's claim covers the library sources, so they compile as the probe
+# does, without exceptions or RTTI (AR-15).
+if(EMB_HTTP_ENABLE_FIRMWARE_PROBE)
+    add_compile_options(
+        $<$<COMPILE_LANGUAGE:CXX>:-fno-exceptions>
+        $<$<COMPILE_LANGUAGE:CXX>:-fno-rtti>)
+endif()
+
 # The top-level project owns package exports.
 house_cxx_declare_install_option(EMB_HTTP)
 
@@ -34,7 +47,7 @@ house_cxx_declare_install_option(EMB_HTTP)
 house_cxx_propagate_install(EMB_HTTP EMB_UTIL)
 house_cxx_dependency(emb_util
     REPOSITORY https://github.com/jamesfxley/emb-util.git
-    REVISION 196bd9863c59d186e8c004070183df3ba548b642)
+    REVISION b950047e8ec6e2a2aebb04c59d82ff333abc47f6)
 house_cxx_make_available(emb_util)
 
 add_subdirectory(src)
@@ -42,6 +55,10 @@ add_subdirectory(src)
 if(EMB_HTTP_ENABLE_TESTS)
     house_cxx_enable_gtest()
     add_subdirectory(tests)
+endif()
+
+if(EMB_HTTP_ENABLE_FIRMWARE_PROBE)
+    add_subdirectory(tests/firmware)
 endif()
 
 if(EMB_HTTP_ENABLE_INSTALL)

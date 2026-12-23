@@ -6,6 +6,9 @@ One driver serves every adapter: the routes and the quantities they report
 are the same, and each adapter has its own values. A check whose field the
 adapter does not supply reports "not applicable" and neither passes nor
 fails. docs/usage-guide.md describes the routes, the tests and their use.
+
+Exits 0 when no case fails, 1 when a case fails or the run cannot complete,
+and 2 for an argument it cannot read.
 """
 
 import argparse
@@ -124,6 +127,45 @@ def copied_body_heap_bound(cfg):
 # HEAP_PLATEAU_MIN_SAMPLES of those samples.
 HEAP_PLATEAU_TOLERANCE_BYTES = 64
 HEAP_PLATEAU_MIN_SAMPLES = 3
+
+
+class _Workers:
+    """Threads that run target(index) and keep what it raised for finish().
+
+    They are daemon threads, so one that still runs cannot keep the process
+    alive once the main thread ends.
+    """
+
+    def __init__(self, target, count):
+        self._errors = []
+        self._threads = [
+            threading.Thread(target=self._run, args=(target, index), daemon=True)
+            for index in range(count)]
+        for thread in self._threads:
+            thread.start()
+
+    def _run(self, target, index):
+        try:
+            target(index)
+        except Exception as exc:
+            LOG.exception("worker %d failed", index)
+            self._errors.append(exc)
+
+    def wait(self, timeout=None):
+        """Wait up to timeout seconds in all for the workers to end."""
+        deadline = None if timeout is None else time.monotonic() + timeout
+        for thread in self._threads:
+            thread.join(None if deadline is None
+                        else max(0.0, deadline - time.monotonic()))
+
+    def finish(self, timeout=None):
+        """Wait, then raise a worker's defect, or HttpError if one still runs."""
+        self.wait(timeout)
+        if self._errors:
+            raise self._errors[0]
+        if any(thread.is_alive() for thread in self._threads):
+            message = "a worker did not finish in time"
+            raise HttpError(message)
 
 
 def is_na(value):
@@ -601,11 +643,7 @@ def t2_churn(cfg):
 
     before = _safe_stats(cfg)
     started = time.monotonic()
-    threads = [threading.Thread(target=churn, args=(i,)) for i in range(workers)]
-    for thread in threads:
-        thread.start()
-    for thread in threads:
-        thread.join()
+    _Workers(churn, workers).finish()
     elapsed = time.monotonic() - started
     after = _safe_stats(cfg)
 
@@ -792,14 +830,13 @@ def t5_concurrency(cfg):
                 if conn:
                     conn.close()
 
-        threads = [threading.Thread(target=worker, args=(i,)) for i in range(n)]
         start = time.perf_counter()
-        for t in threads:
-            t.start()
-        time.sleep(3)
-        stop.set()
-        for t in threads:
-            t.join()
+        try:
+            pool = _Workers(worker, n)
+            time.sleep(3)
+        finally:
+            stop.set()
+        pool.finish()
         total = time.perf_counter() - start
         stats = _safe_stats(cfg)
         worker_failures = sum(1 for f in failures if f > 0)
@@ -1401,11 +1438,7 @@ def t20_aggregate_download(cfg):
             sock.close()
 
     started = time.monotonic()
-    threads = [threading.Thread(target=pull, args=(i,)) for i in range(workers)]
-    for thread in threads:
-        thread.start()
-    for thread in threads:
-        thread.join()
+    _Workers(pull, workers).finish()
     wall = time.monotonic() - started
 
     complete = [r for r in results if r and r["status"] == 200
@@ -1946,7 +1979,7 @@ def _ping_under_load(cfg, heavy_path, burn_ms, n_ping, n_heavy):
     heavy_samples = []
     heavy_errors = []
 
-    def hammer():
+    def hammer(_index):
         conn = None
         sent = 0
         while not stop.is_set() and sent < n_heavy:
@@ -1968,8 +2001,7 @@ def _ping_under_load(cfg, heavy_path, burn_ms, n_ping, n_heavy):
         if conn:
             conn.close()
 
-    worker = threading.Thread(target=hammer, daemon=True)
-    worker.start()
+    worker = _Workers(hammer, 1)
     time.sleep(0.2)  # Load starts before ping sampling.
 
     ping_samples = []
@@ -1992,9 +2024,11 @@ def _ping_under_load(cfg, heavy_path, burn_ms, n_ping, n_heavy):
                 conn = None
     finally:
         stop.set()
-        worker.join(timeout=30)
+        # The next case starts without this load, whatever ended the pings.
+        worker.wait(timeout=30)
         if conn:
             conn.close()
+    worker.finish(timeout=0)
 
     return {"ping": percentiles(ping_samples), "heavy_requests": len(heavy_samples),
             "heavy": percentiles(heavy_samples) if heavy_samples else None,
@@ -2870,7 +2904,7 @@ def history_comparison(results, info, baseline_dir):
     filename = baseline_filename(info)
     path = Path(baseline_dir) / filename
     try:
-        document = json.loads(path.read_text())
+        document = json.loads(path.read_text(encoding="utf-8"))
         # A baseline without format_version is version 1. Versions 1 and 2
         # name the compared figures alike, so both compare.
         version = document.get("format_version", 1)
@@ -2915,6 +2949,15 @@ def history_comparison(results, info, baseline_dir):
         for key, value in current.items() if key in previous}}
 
 
+def comma_separated_integers(text):
+    """Return the integers of a list argument, or None for an empty one."""
+    try:
+        return [int(x) for x in text.split(",") if x] or None
+    except ValueError as exc:
+        message = f"not a comma-separated list of integers: {text!r}"
+        raise argparse.ArgumentTypeError(message) from exc
+
+
 def read_config(argv):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--host", required=True, help="device IP or hostname")
@@ -2922,9 +2965,10 @@ def read_config(argv):
     parser.add_argument("--tests", default=",".join(DEFAULT_TESTS),
                         help="comma-separated test ids ({})".format(
                             ",".join(ALL_TESTS)))
-    parser.add_argument("--sizes", default="",
+    parser.add_argument("--sizes", type=comma_separated_integers, default="",
                         help="override T3 download sizes (comma-separated)")
-    parser.add_argument("--upload-sizes", default="",
+    parser.add_argument("--upload-sizes", type=comma_separated_integers,
+                        default="",
                         help="override T4 upload sizes (comma-separated)")
     parser.add_argument("--count", type=int, default=0,
                         help="override request count (t1, t2, t7, t17, t19)")
@@ -2957,9 +3001,9 @@ def read_config(argv):
     cfg.body_bytes = args.body_bytes
     cfg.aggregate_kbps = args.aggregate_kbps
     cfg.duration = args.duration
-    cfg.sizes = [int(x) for x in args.sizes.split(",") if x] or None
+    cfg.sizes = args.sizes
     cfg.burn_ms = args.burn_ms or None
-    cfg.upload_sizes = [int(x) for x in args.upload_sizes.split(",") if x] or None
+    cfg.upload_sizes = args.upload_sizes
 
     return args, cfg
 
@@ -2967,7 +3011,20 @@ def read_config(argv):
 def main(argv=None):
     logging.basicConfig(format="%(message)s")
     args, cfg = read_config(argv)
+    # A device that stops answering between cases, or a results directory that
+    # cannot be made, is one message and not a traceback.
+    try:
+        return run(args, cfg)
+    except HttpError as exc:
+        print(f"error: {cfg.host}:{cfg.port}: {exc}", file=sys.stderr)
+    except OSError as exc:
+        target = exc.filename or f"{cfg.host}:{cfg.port}"
+        print(f"error: {target}: {exc.strerror or exc}", file=sys.stderr)
+    return 1
 
+
+def run(args, cfg):
+    """Run the selected cases, report them and return the exit status."""
     if args.wait:
         print(f"Waiting for {cfg.host}:{cfg.port} ...")
         if not wait_until_up(cfg.host, cfg.port, cfg.timeout):
@@ -3044,8 +3101,13 @@ def main(argv=None):
         # load.
         "transport_stats_end": _safe_transport_stats(cfg),
     }
-    with out_path.open("w") as fh:
-        json.dump(document, fh, indent=2)
+    try:
+        with out_path.open("w", encoding="utf-8") as fh:
+            json.dump(document, fh, indent=2)
+    except OSError as exc:
+        # A failed write, unlike a failed open, does not name the file.
+        print(f"error: {out_path}: {exc.strerror or exc}", file=sys.stderr)
+        return 1
     print(f"Results written to {out_path}")
 
     # Functional failures, internal timing and case errors decide exit status.

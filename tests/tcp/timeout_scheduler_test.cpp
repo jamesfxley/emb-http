@@ -1,13 +1,13 @@
 // SPDX-License-Identifier: MIT
 #include "emb_http/tcp/detail/timeout_scheduler.hpp"
 
-#include <gtest/gtest.h>
-
 #include <cstddef>
 #include <cstdint>
 #include <limits>
 #include <utility>
 #include <vector>
+
+#include <gtest/gtest.h>
 
 using emb_http::tcp::detail::time_reached;
 using emb_http::tcp::detail::TimeoutScheduler;

@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: MIT
-#include <gtest/gtest.h>
-
 #include <cstddef>
 #include <cstdint>
 #include <span>
+
+#include <gtest/gtest.h>
 
 #include "emb_http/config/limits.hpp"
 #include "emb_http/config/profile.hpp"

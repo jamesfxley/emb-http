@@ -2,12 +2,12 @@
 // The fixed-buffer JSON writer behind every bench route (AR-14).
 #include "emb_http/bench/detail/json_writer.hpp"
 
-#include <gtest/gtest.h>
-
 #include <array>
 #include <cstdint>
 #include <limits>
 #include <string_view>
+
+#include <gtest/gtest.h>
 
 using emb_http::bench::detail::JsonWriter;
 

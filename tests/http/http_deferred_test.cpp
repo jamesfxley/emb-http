@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: MIT
 // Deferred completion and its limits (AR-9, BR-12, TR-6).
-#include <gtest/gtest.h>
-
 #include <cstddef>
 #include <string>
 #include <string_view>
 #include <vector>
+
+#include <gtest/gtest.h>
 
 #include "emb_http/http/detail/pending_pool.hpp"
 #include "emb_http/http/http_service.hpp"

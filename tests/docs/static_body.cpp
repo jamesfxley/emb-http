@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: MIT
 #include <cstdint>
-#include <emb_http/emb_http.hpp>
 #include <span>
+
+#include "emb_http/emb_http.hpp"
 
 namespace doc_examples {
 void static_body(emb_http::HTTPResponse& res,

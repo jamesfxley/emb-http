@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: MIT
 # The examples are compiled without linking. The harness reads the document
 # blocks at configure time.
 house_cxx_add_doc_examples(emb_http_doc_examples PACKAGE emb_http

@@ -1,20 +1,25 @@
 # emb-http
 
 emb-http is a portable C++20 HTTP/1.1 server core: parser, router, response
-writer, timeouts and the transport interface that adapters implement. It builds
-and tests on a host with a C++ compiler alone, with no Pico SDK, lwIP or
-operating-system network API. It depends on emb-util and uses House through the
-pinned `infra` submodule. This guide covers local commands, layout and
-constraints.
+writer, timeouts and the transport interface that adapters implement. It needs
+no Pico SDK, lwIP or operating-system network API: it builds and tests on a
+host and cross-builds for a Cortex-M33. It depends on emb-util and uses House
+through the pinned `infra` submodule. This guide covers local commands, layout
+and constraints.
 
 The [pinned standard](../infra/standard/README.md) owns engineering and C++
 policy.
 
 ## Commands
 
-`python3 dev.py check --ci` runs offline gates; `--list` names them.
+`python3 dev.py check` runs every gate that applies; `--list` names them.
 `python3 dev.py build` configures, clean-builds and tests enabled trees.
 `python3 dev.py build --tree host` selects the host tree.
+`python3 dev.py build --tree cross-m33` builds the library and the probes of
+`tests/firmware/` with `arm-none-eabi-gcc`, without exceptions or RTTI (AR-15);
+the tree is enabled where `arm-none-eabi-g++` is on `PATH`. `python3 dev.py gate
+footprint` reads the probe image that tree built, against the `[[footprint]]`
+row of `house.toml`.
 `python3 dev.py gate consumer` builds relocated installed consumers.
 `python3 dev.py format --check` and `python3 dev.py lint` run the tool groups.
 The [House routes](../infra/agents/AGENTS.md) name the pinned guides.
@@ -26,6 +31,9 @@ ThreadSanitizer needs a container that permits its system calls; the
 devcontainer starts with `.devcontainer/seccomp.json`, a copy of the profile
 emb-util's devcontainer uses, for that reason. Fuzz targets run bounded inputs
 through CTest.
+
+CI runs a Debug `build` job with AddressSanitizer and a Release one with
+ThreadSanitizer for each profile.
 
 ## Layout
 
@@ -40,6 +48,10 @@ through CTest.
   adapter implements (AR-14). `tools/bench/bench.py` is the driver; it needs
   an adapter serving the routes, so no gate here runs it.
 - `tests/bench/` tests the routes over the fake transport and a fake platform.
+- `tests/firmware/` holds the two cross probes. Nothing runs them: they exist so
+  that the linker resolves what the library reaches (AR-15).
+- `tests/consumer/` is a separate CMake project built against the installed
+  package.
 - `src/config/` carries sizes and profile definitions as INTERFACE usage
   requirements.
 - `src/include/emb_http/emb_http.hpp` is the umbrella header, outside the

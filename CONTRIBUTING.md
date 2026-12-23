@@ -1,9 +1,9 @@
 # Contributing
 
 Read the [pinned engineering standard](infra/standard/README.md), whose `EN-` IDs
-describe the common requirements. The [README](README.md) names the local gate,
-test and lint commands. Run them against the final change and report what they
-printed; an unavailable check is not a pass (EN-01.8).
+describe the common requirements. `python3 dev.py check` runs every gate that
+applies (`py -3 dev.py check` on Windows). Run it against the final change and
+report what it printed; an unavailable check is not a pass (EN-01.8).
 
 Initialise pinned dependencies with `git submodule update --init --recursive`.
 Develop on a branch and open a pull request; fork first if you lack write
@@ -23,13 +23,13 @@ identifier for the [licence](LICENSE).
 
 A pull request states its verification by level, as its template asks
 (`EN-07.8`): host, target build and device, each with what ran and what it
-printed, or "Not run" with the reason and what it leaves unverified. This
-repository builds and tests on a host only, so its target-build and device
-levels are "Not run" here. A change to behaviour that a transport adapter
-relies on says what it leaves unverified there. This repository has the
-benchmark routes and driver but no target to run them on, so it measures no
-figure. A change that claims or risks a measured figure says that the figure
-is unverified here (`EN-06.10`).
+printed, or "Not run" with the reason and what it leaves unverified. The target
+build is the Cortex-M33 cross build (AR-15). The repository has no device
+suite, so the device level is "Not run", and a change to behaviour that a
+transport adapter relies on says what it leaves unverified there. This
+repository has the benchmark routes and driver but no target to run them on, so
+it measures no figure on a device. A change that claims or risks such a figure
+says that the figure is unverified here (`EN-06.10`).
 
 Issue titles state an observable fact, without type prefixes. Discuss substantial
 changes before implementation, and record deliberately deferred work in

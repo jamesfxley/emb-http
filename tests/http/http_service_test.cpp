@@ -1,8 +1,6 @@
 // SPDX-License-Identifier: MIT
 #include "emb_http/http/http_service.hpp"
 
-#include <gtest/gtest.h>
-
 #include <algorithm>
 #include <array>
 #include <cstddef>
@@ -13,6 +11,8 @@
 #include <string_view>
 #include <utility>
 #include <vector>
+
+#include <gtest/gtest.h>
 
 #include "emb_http/config/sizing.hpp"
 #include "emb_http/http/message.hpp"

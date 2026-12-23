@@ -2,6 +2,7 @@
 platform = "infra"
 repository = "https://github.com/jamesfxley/house.git"
 languages = ["cxx", "python"]
+toolchains = ["arm-none-eabi"]
 licence = "MIT"
 
 [packages.root]
@@ -9,6 +10,7 @@ path = "."
 consumer_executables = ["consumer_smoke"]
 [packages.root.modes]
 host = "build-test-install"
+cross-m33 = "build-install"
 
 [[packages.root.consumer_cases]]
 name = "default"
@@ -23,20 +25,33 @@ producer_args = ["-DEMB_HTTP_PROFILE=p8-rp2350"]
 consumer_args = ["-DCMAKE_CXX_FLAGS=-DEXPECT_P8"]
 expect = "runs"
 
+[[trees]]
+name = "cross-m33"
+profile = "house.cross:cortex_m33"
+
+# The budgets of the service probe (AR-15).
+[[footprint]]
+name = "service probe, Cortex-M33"
+tree = "cross-m33"
+image = "tests/firmware/emb_http_probe.elf"
+ram_kib = 8
+flash_kib = 104
+
 [ci.axes]
 profile = "EMB_HTTP_PROFILE"
 
+# Each sizing profile builds with each of House's two default build cells.
 [[ci.require]]
 group = "build"
-matrix = { build_type = ["Debug", "Release"], sanitize = ["address", "thread"], profile = ["default", "p8-rp2350"] }
-
-[[ci.require]]
-group = "lint"
-matrix = { sanitize = ["address", "thread"] }
-prepare = ["python3 dev.py build --configure-only"]
+matrix = { include = [
+  { build_type = "Debug", sanitize = "address", profile = "default" },
+  { build_type = "Debug", sanitize = "address", profile = "p8-rp2350" },
+  { build_type = "Release", sanitize = "thread", profile = "default" },
+  { build_type = "Release", sanitize = "thread", profile = "p8-rp2350" },
+] }
 
 [sync]
-files = [".clang-format", ".clang-tidy", ".clangd", ".editorconfig", ".github/ISSUE_TEMPLATE/config.yml", ".github/ISSUE_TEMPLATE/defect.yml", ".github/pull_request_template.md", ".github/workflows/ci.yml", ".devcontainer/devcontainer.json", "cmake/house_bootstrap.cmake", "dev.py"]
+files = [".clang-format", ".clang-tidy", ".clangd", ".editorconfig", ".gitattributes", ".gitignore", ".github/ISSUE_TEMPLATE/config.yml", ".github/ISSUE_TEMPLATE/defect.yml", ".github/pull_request_template.md", ".github/workflows/ci.yml", ".devcontainer/devcontainer.json", "cmake/house_bootstrap.cmake", "dev.py"]
 
 [sync.overlay.devcontainer]
 name = "emb-http"

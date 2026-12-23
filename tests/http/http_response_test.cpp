@@ -1,6 +1,4 @@
 // SPDX-License-Identifier: MIT
-#include <gtest/gtest.h>
-
 #include <concepts>
 #include <cstddef>
 #include <cstdint>
@@ -9,6 +7,8 @@
 #include <string_view>
 #include <type_traits>
 #include <vector>
+
+#include <gtest/gtest.h>
 
 #include "emb_http/config/profile.hpp"
 #include "emb_http/http/headers.hpp"

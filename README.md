@@ -11,8 +11,8 @@ return HTTP errors; the connection cap rejects excess connections at the
 transport level. The [allocation model](docs/architecture.md#allocation)
 describes the bounded copied-body exception.
 
-The core builds with a host compiler alone. It needs no Pico SDK, no lwIP and
-no operating-system network API.
+The core needs no Pico SDK, no lwIP and no operating-system network API. It
+builds with a host compiler, and with `arm-none-eabi-gcc` for a Cortex-M33.
 
 The code was taken from pico-http at `99710d4`; its earlier history is there.
 
@@ -47,7 +47,7 @@ An installed package is found with `find_package(emb_http CONFIG REQUIRED)`.
 
 <!-- example: readme_quick_start -->
 ```cpp
-#include <emb_http/emb_http.hpp>
+#include "emb_http/emb_http.hpp"
 
 // make_transport() returns the transport adapter's ITcpTransport.
 auto server = std::make_unique<emb_http::HttpService>(make_transport());
@@ -98,8 +98,9 @@ Initialise the pinned dependencies with `git submodule update --init
 --recursive`. House supplies build helpers, gates and the devcontainer.
 
 ```sh
-python3 dev.py check --ci
+python3 dev.py check
 python3 dev.py build --tree host
+python3 dev.py build --tree cross-m33
 python3 dev.py gate consumer
 ```
 
@@ -108,7 +109,8 @@ The [build and toolchain guide](infra/guides/cxx-build-and-toolchain/SKILL.md)
 covers shared commands.
 
 Host tests are configured only when emb-http is the top-level project and
-not cross-compiling.
+not cross-compiling. A top-level cross build instead builds the probes of
+`tests/firmware/`, which nothing runs (AR-15).
 
 ## Sizing profiles
 

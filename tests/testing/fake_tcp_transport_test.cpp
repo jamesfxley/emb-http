@@ -1,8 +1,6 @@
 // SPDX-License-Identifier: MIT
 #include "emb_http/testing/fake_tcp_transport.hpp"
 
-#include <gtest/gtest.h>
-
 #include <array>
 #include <cstddef>
 #include <cstdint>
@@ -11,6 +9,8 @@
 #include <string>
 #include <string_view>
 #include <vector>
+
+#include <gtest/gtest.h>
 
 #include "emb_http/tcp/tcp_transport.hpp"
 

@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: MIT
 house_cxx_add_module_test(emb_http http
     SOURCES
         http_headers_test.cpp
