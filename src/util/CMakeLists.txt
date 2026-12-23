@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: MIT
 add_library(emb_http_util INTERFACE)
 add_library(emb_http::util ALIAS emb_http_util)
 

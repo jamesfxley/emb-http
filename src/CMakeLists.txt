@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: MIT
 set(EMB_HTTP_PUBLIC_INCLUDE_DIR ${CMAKE_CURRENT_SOURCE_DIR}/include)
 
 add_subdirectory(config)

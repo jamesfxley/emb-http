@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: MIT
 add_library(emb_http_bench STATIC
     bench.cpp
     json_writer.cpp

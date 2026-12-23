@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: MIT
 house_cxx_add_module_test(emb_http bench
     SOURCES
         bench_routes_test.cpp

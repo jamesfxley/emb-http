@@ -5,6 +5,21 @@ TabWidth: 4
 UseTab: Never
 SeparateDefinitionBlocks: Always
 
+# CXX-01.4: the matching header, then these groups. A third-party <name> of only
+# lower-case letters, digits and underscores sorts with the standard library.
+IncludeBlocks: Regroup
+IncludeCategories:
+  - Regex: '^<[a-z0-9_]+>$'
+    Priority: 1
+    CaseSensitive: true
+  - Regex: '^<(assert|complex|ctype|errno|fenv|float|inttypes|iso646|limits|locale|math|setjmp|signal|stdalign|stdarg|stdatomic|stdbit|stdbool|stdckdint|stddef|stdint|stdio|stdlib|stdnoreturn|string|tgmath|threads|time|uchar|wchar|wctype)\.h>$'
+    Priority: 1
+    CaseSensitive: true
+  - Regex: '^<'
+    Priority: 2
+  - Regex: '^"'
+    Priority: 3
+
 # clang-tidy --fix can write east const (`int const x`). The style uses west
 # const, so the formatter normalises qualifier placement.
 QualifierAlignment: Left

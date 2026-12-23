@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: MIT
 # Profile definitions propagate as usage requirements because they determine
 # consumer class layouts.
 add_library(emb_http_config INTERFACE)

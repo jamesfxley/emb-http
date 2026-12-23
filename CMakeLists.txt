@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: MIT
 cmake_minimum_required(VERSION 3.26)
 
 include(cmake/house_bootstrap.cmake)
@@ -34,7 +35,7 @@ house_cxx_declare_install_option(EMB_HTTP)
 house_cxx_propagate_install(EMB_HTTP EMB_UTIL)
 house_cxx_dependency(emb_util
     REPOSITORY https://github.com/jamesfxley/emb-util.git
-    REVISION 196bd9863c59d186e8c004070183df3ba548b642)
+    REVISION b950047e8ec6e2a2aebb04c59d82ff333abc47f6)
 house_cxx_make_available(emb_util)
 
 add_subdirectory(src)

@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: MIT
 add_library(emb_http_testing STATIC
     fake_tcp_transport.cpp
 )

@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: MIT
 add_library(emb_http_http STATIC
     http_service.cpp
 )

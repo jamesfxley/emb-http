@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: MIT
 # The transport core is header-only: the transport interface and the pieces a
 # transport adapter builds on.
 add_library(emb_http_tcp INTERFACE)

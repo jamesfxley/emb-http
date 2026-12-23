@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: MIT
 cmake_minimum_required(VERSION 3.26)
 project(emb_http_consumer_smoke LANGUAGES CXX)
 

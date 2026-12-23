@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: MIT
 # Development container for emb-http: the Ubuntu release CI runs on, with the
 # native tools that `python3 dev.py toolchain install --system` selects for
 # house.toml, and clangd for the editor. Python tools are prepared in the

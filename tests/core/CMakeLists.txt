@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: MIT
 house_cxx_add_module_test(emb_http core
     NAME emb_http_umbrella_tests
     SOURCES emb_http_test.cpp
