@@ -212,8 +212,8 @@ void handle_bench_buffered(const HTTPRequestView& req, HTTPResponse& res) {
                  OCTET_TYPE);
 }
 
-// The layout figures in the specification (§3.1, §3.4) hold for 4-byte
-// pointers and the default header caps. A build of any other kind skips the
+// The specification's slot-layout figures hold for 4-byte pointers and the
+// default header caps (AR-14). A build of any other kind skips the
 // checks, because its figures differ by design (AR-1).
 namespace layout {
 using ActiveProfile = EMB_HTTP_ACTIVE_PROFILE;

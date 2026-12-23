@@ -378,8 +378,8 @@ class HttpParser {
                         state_ = State::URI;
                     }
                 } else if (byte == CR && scratch_len_ == 0 && !crlf_skipped_) {
-                    // Accept exactly one leading empty line (RFC 9112 §2.2).
-                    // A second returns 400.
+                    // Accept exactly one leading empty line (RFC 9112 §2.2,
+                    // NR-1). A second returns 400.
                     state_ = State::START_LF;
                 } else if (!is_tchar(byte) ||
                            scratch_len_ >= Limits::MAX_METHOD) {
@@ -680,7 +680,7 @@ class HttpParser {
     }
 
     // Unsupported valid versions return 505; malformed version tokens return
-    // 400 (RFC 9110 §15.6.6).
+    // 400 (RFC 9110 §15.6.6; NR-1, BR-11).
     [[nodiscard]] static ParseResult classify_version(
         std::string_view version) noexcept {
         if (version == "HTTP/1.0" || version == detail::HTTP_VERSION_1_1) {
@@ -736,6 +736,8 @@ class HttpParser {
         }
     }
 
+    // A duplicate or malformed length is 400, a request-smuggling defence
+    // (NR-3).
     void ingest_content_length(std::string_view value) {
         if (cl_present_) {
             fail(ParseResult::BAD_REQUEST);  // duplicate Content-Length
@@ -769,7 +771,7 @@ class HttpParser {
         }
         head_complete_ = true;  // request line + headers fully parsed
         // No request may carry more than one Host field line, and an HTTP/1.1
-        // request must carry one (RFC 9112 §3.2).
+        // request must carry one (RFC 9112 §3.2; BR-10, NR-7).
         if (host_count_ > 1U || (version_.view() == detail::HTTP_VERSION_1_1 &&
                                  host_count_ == 0U)) {
             fail(ParseResult::BAD_REQUEST);

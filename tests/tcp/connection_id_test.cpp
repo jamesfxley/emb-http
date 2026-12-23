@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: MIT
+// ConnectionId packing and its invalid value (AR-4).
 #include "emb_http/tcp/connection_id.hpp"
 
 #include <gtest/gtest.h>

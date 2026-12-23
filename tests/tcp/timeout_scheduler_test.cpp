@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: MIT
+// Deadline ordering, expiry and wrap-safe arithmetic (AR-7).
 #include "emb_http/tcp/detail/timeout_scheduler.hpp"
 
 #include <cstddef>
@@ -92,8 +93,8 @@ TEST(TimeoutSchedulerTest, ReArmDuringExpiryScanReschedules) {
     EXPECT_TRUE(collect_expired(sched, 400U).size() == 1U);
 }
 
-// AR-7: a transport that sleeps until the nearest deadline uses the same
-// wrap-safe arithmetic as expiry.
+// A transport that sleeps until the nearest deadline uses the same wrap-safe
+// arithmetic as expiry (AR-7).
 TEST(TimeoutSchedulerTest, MsUntilNextIsEmptyWithNothingArmed) {
     const TimeoutScheduler<2> sched;
     EXPECT_FALSE(sched.ms_until_next(0U).has_value());

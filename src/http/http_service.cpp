@@ -222,11 +222,12 @@ void put_handler_headers(HeadWriter& head, const HTTPResponse& response,
 HttpService::HttpService(std::unique_ptr<ITcpTransport> transport,
                          ProfileBinding binding)
     : transport_(std::move(transport)) {
+    // No request could be served without a transport (AR-17).
     if (!transport_) {
         std::abort();
     }
     // The caller and library bindings have to agree before any
-    // layout-dependent access.
+    // layout-dependent access (AR-18).
     if (binding != caller_binding()) {
         std::abort();
     }

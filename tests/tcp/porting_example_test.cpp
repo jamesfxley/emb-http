@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: MIT
+// A user-written transport built on TransportBase satisfies ITcpTransport.
 #include <cstddef>
 #include <cstdint>
 #include <span>
@@ -10,10 +11,6 @@
 #include "emb_http/config/sizing.hpp"
 #include "emb_http/tcp/tcp_transport.hpp"
 #include "emb_http/tcp/transport_base.hpp"
-
-/// \file porting_example_test.cpp
-/// This copies the transport and profile examples in docs/usage-guide.md,
-/// Porting. An edit here needs the same edit there.
 
 namespace {
 

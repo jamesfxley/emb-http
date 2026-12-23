@@ -1,4 +1,6 @@
 // SPDX-License-Identifier: MIT
+// The incremental request parser: request line, header fields, both body
+// framings, refusals and segmentation.
 #include "emb_http/http/http_parser.hpp"
 
 #include <algorithm>

@@ -1,4 +1,6 @@
 // SPDX-License-Identifier: MIT
+// Header storage: case-insensitive names, combined repeats and refused
+// overflow (BR-7, NR-10).
 #include <string>
 
 #include <gtest/gtest.h>

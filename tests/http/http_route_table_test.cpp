@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: MIT
+// Route lookup by method and URI, with wildcards (NR-8).
 #include <string>
 #include <string_view>
 

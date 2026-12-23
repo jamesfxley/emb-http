@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: MIT
+// HTTPResponse body storage and reset (AR-1, BR-14).
 #include <concepts>
 #include <cstddef>
 #include <cstdint>

@@ -249,7 +249,7 @@ class TransportBase : public ITcpTransport {
    private:
     /// Report disconnect now or queue it until callback return.
     /// The queue holds two teardowns per slot within a scope. Overflow aborts
-    /// to prevent re-entry into the sink.
+    /// to prevent re-entry into the sink (AR-17).
     void notify_disconnect(ConnectionId client, DisconnectReason reason) {
         if (callback_depth_ == 0) {
             deliver_disconnect(client, reason);

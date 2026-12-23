@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: MIT
+// Slot allocation, generations and stale-handle rejection (AR-4).
 #include "emb_http/tcp/detail/slot_table.hpp"
 
 #include <vector>
