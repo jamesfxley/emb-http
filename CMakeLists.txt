@@ -5,7 +5,7 @@ include(cmake/house_bootstrap.cmake)
 
 project(emb_http VERSION 0.1.1 LANGUAGES CXX)
 
-house_cxx_common_settings(OFF)
+house_cxx_common_settings(${CMAKE_CROSSCOMPILING})
 
 # Every compiled source is owned, so -Werror applies to all of them.
 house_cxx_add_strict_target(emb_http_strict)
