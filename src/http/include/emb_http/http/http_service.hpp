@@ -51,7 +51,7 @@ struct ProfileBinding {
 
     /// Member-wise equality. A mismatch is the layout disagreement this struct
     /// exists to detect.
-    bool operator==(const ProfileBinding&) const = default;
+    [[nodiscard]] bool operator==(const ProfileBinding&) const = default;
 };
 
 /// HTTP service with fixed slot buffers. After start() only copied bodies
@@ -235,7 +235,7 @@ class HttpService final : private ITransportEvents {
     /// Start serving, or return false if binding fails (AR-1).
     /// Construction, registration and configuration before start() may
     /// allocate. Transport callbacks drive the service afterwards.
-    bool start(std::uint16_t port);
+    [[nodiscard]] bool start(std::uint16_t port);
 
     /// Close every live connection (clients see SERVER_CLOSED teardown) and
     /// stop listening. The destructor calls this.
@@ -292,7 +292,7 @@ class HttpService final : private ITransportEvents {
     /// returns false and records nothing (TR-6, AR-4, AR-17). A true return
     /// records the completion; delivery needs signal_completion() or on_poll().
     /// Inline completion before returning PENDING is supported.
-    bool respond(RequestId id, ResponseFiller fill, void* ctx);
+    [[nodiscard]] bool respond(RequestId id, ResponseFiller fill, void* ctx);
 
     /// Live count of connections parked awaiting respond() (BR-12), against
     /// MAX_PENDING. The running peak is statistics().pending_high_watermark.

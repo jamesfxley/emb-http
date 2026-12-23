@@ -67,10 +67,10 @@ class ConsumerTransport
         emb_http::DisconnectReason /*reason*/) override {}
 
    public:
-    bool listen(std::uint16_t /*port*/) override { return true; }
+    [[nodiscard]] bool listen(std::uint16_t /*port*/) override { return true; }
 
-    std::size_t send(ConnectionId /*client*/,
-                     std::span<const std::uint8_t> data) override {
+    [[nodiscard]] std::size_t send(
+        ConnectionId /*client*/, std::span<const std::uint8_t> data) override {
         return data.size();
     }
 

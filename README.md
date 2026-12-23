@@ -52,7 +52,8 @@ auto server = std::make_unique<emb_http::HttpService>(make_transport());
 const bool routed = server->add_route(
     "GET", "/status",
     [](const emb_http::HttpRequestView&, emb_http::HttpResponse& res) {
-        res.set_body("ok");
+        // "ok" is within the body cap, so there is no refusal to handle.
+        static_cast<void>(res.set_body("ok"));
         return emb_http::Disposition::COMPLETE;
     });
 if (!routed) { /* the method or pattern is too long */ }
@@ -71,7 +72,8 @@ Host code injects the fake transport to run without a network:
 ```cpp
 emb_http::HttpService server(
     std::make_unique<emb_http::testing::FakeTcpTransport>());
-server.start(80);
+// The fake binds unless a test calls set_listen_result(false).
+static_cast<void>(server.start(80));
 ```
 
 ## Layout

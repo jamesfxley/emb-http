@@ -18,7 +18,8 @@ auto server = std::make_unique<emb_http::HttpService>(make_transport());
 const bool routed = server->add_route(
     "GET", "/status",
     [](const emb_http::HttpRequestView&, emb_http::HttpResponse& res) {
-        res.set_body("ok");
+        // "ok" is within the body cap, so there is no refusal to handle.
+        static_cast<void>(res.set_body("ok"));
         return emb_http::Disposition::COMPLETE;
     });
 if (!routed) { /* the method or pattern is too long */ }
@@ -72,7 +73,10 @@ later:
 // Fills the response at completion time. A plain function pointer plus ctx,
 // A capturing lambda cannot convert to ResponseFiller.
 void fill_reading(void* ctx, emb_http::HttpResponse& res) {
-    res.set_body(static_cast<Reading*>(ctx)->json(), "application/json");
+    // A reading over the body cap gets the service's 500; this filler has
+    // nothing shorter to send instead.
+    static_cast<void>(res.set_body(static_cast<Reading*>(ctx)->json(),
+                                   "application/json"));
 }
 
 void serve_readings(emb_http::HttpService& server, Reading& reading) {
@@ -90,7 +94,9 @@ void serve_readings(emb_http::HttpService& server, Reading& reading) {
 // Later, from your main loop, another thread or core, or an interrupt handler
 // where the adapter allows one, once the reading is in:
 void reading_ready(emb_http::HttpService& server, Reading& reading) {
-    server.respond(reading.pending, &fill_reading, &reading);
+    // false means the request has gone: there is nothing to retry.
+    static_cast<void>(
+        server.respond(reading.pending, &fill_reading, &reading));
 }
 ```
 
@@ -123,16 +129,34 @@ Deferred completion has these properties:
 | Static | `set_body_static(StaticBody)` | zero | Fixed strings, read-only pages |
 | Generator | `set_body_generator(fn, ctx, length)`, or without `length` for a chunked/close-delimited body | producer fills scratch on demand | Arbitrarily large responses in bounded RAM; length-less for unknown sizes |
 
+Every setter returns what it could not do, and is `[[nodiscard]]`:
+
+- `set_body()` returns a `BodyResult`. `SET` is success.
+  `CONTENT_TYPE_DROPPED` means the body was copied without its Content-Type.
+  `REFUSED` means the body exceeds `MAX_COPIED_BODY`: nothing was copied, and
+  the service answers the fixed 500 unless a later setter supplies a body that
+  it accepts (BR-14).
+- `set_body_static()`, `set_body_generator()` and `set_content_type()` return
+  `false` when the Content-Type did not fit. The first two set the body either
+  way.
+
+A Content-Type is dropped when the header table is full or a header cap is too
+short for it. Check the result where the headers or the type depend on data
+from a request, and check for `REFUSED` where the size of a body has no bound.
+Where neither can happen, discard the result with `static_cast<void>` and say
+why.
+
 Static body memory must outlive the response. Backpressure can delay reads
 beyond handler return (AR-11). `StaticBody` has no implicit span or
 string-view conversion:
 
 <!-- example: static_body -->
 ```cpp
-res.set_body_static(emb_http::StaticBody::outliving_response("not found"),
-                    "text/plain");
-res.set_body_static(emb_http::StaticBody::outliving_response(read_only_page),
-                    "text/html");
+// Both bodies are sent either way, and both types fit the header caps.
+static_cast<void>(res.set_body_static(
+    emb_http::StaticBody::outliving_response("not found"), "text/plain"));
+static_cast<void>(res.set_body_static(
+    emb_http::StaticBody::outliving_response(read_only_page), "text/html"));
 ```
 
 `outliving_response()` declares the lifetime. Literals, read-only pages and
@@ -152,8 +176,10 @@ std::size_t pattern(void* /*context*/, std::size_t offset, std::span<std::uint8_
     return out.size();
 }
 void serve_pattern(emb_http::HttpResponse& res) {
-    res.set_body_generator(pattern, nullptr, std::size_t{256} * 1024,
-                           "application/octet-stream");
+    // The body is set either way, and the type fits the header caps.
+    static_cast<void>(res.set_body_generator(
+        pattern, nullptr, std::size_t{256} * 1024,
+        "application/octet-stream"));
 }
 ```
 
@@ -166,7 +192,9 @@ pure-function contract also applies.
 
 <!-- example: chunked_generator -->
 ```cpp
-res.set_body_generator(pattern_until_done, &state, "application/octet-stream");
+// The body is set either way, and the type fits the header caps.
+static_cast<void>(res.set_body_generator(pattern_until_done, &state,
+                                         "application/octet-stream"));
 ```
 
 ## Framing, keep-alive, timeouts
@@ -386,10 +414,12 @@ Inject `FakeTcpTransport` to exercise the service without a network:
 auto transport = std::make_unique<emb_http::testing::FakeTcpTransport>();
 auto* wire = transport.get();
 emb_http::HttpService server(std::move(transport));
-server.start(80);
+// The fake binds unless a test calls set_listen_result(false).
+static_cast<void>(server.start(80));
 
 auto id = wire->connect();                          // accept a connection
-wire->deliver_text(id, "GET / HTTP/1.1\r\n\r\n");   // bytes from the peer
+// Bytes from the peer. The count can be short only past the receive window.
+static_cast<void>(wire->deliver_text(id, "GET / HTTP/1.1\r\n\r\n"));
 wire->deliver_ack(id, wire->send_inflight(id));     // peer "reads" (frees credit)
 const std::string response = wire->sent_text(id);         // everything sent so far
 ```
@@ -431,8 +461,8 @@ class MyTransport
                                 emb_http::DisconnectReason reason) override;  // free, no callbacks
 
  public:
-    bool listen(std::uint16_t port) override;
-    std::size_t send(ConnectionId client,
+    [[nodiscard]] bool listen(std::uint16_t port) override;
+    [[nodiscard]] std::size_t send(ConnectionId client,
                      std::span<const std::uint8_t> data) override;
     void consume(ConnectionId client, std::size_t bytes) override;
     void close_server() override;

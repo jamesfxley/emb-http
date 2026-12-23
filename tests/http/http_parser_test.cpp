@@ -451,7 +451,7 @@ TEST(HttpParserConformanceTest, LeadingCrlfCountsAsRequestInProgress) {
     // A consumed leading CRLF starts request timing.
     HttpParser<> parser;
     std::size_t consumed = 0;
-    parser.feed(bytes_of("\r\n"), consumed);
+    EXPECT_EQ(parser.feed(bytes_of("\r\n"), consumed), ParseResult::INCOMPLETE);
     EXPECT_EQ(consumed, 2U);
     EXPECT_TRUE(parser.in_progress());
 }
@@ -626,13 +626,14 @@ TEST(HttpParserTest, InProgressTracksMidRequestWithoutStartedFlag) {
     HttpParser<> parser;
     EXPECT_FALSE(parser.in_progress());
     std::size_t consumed = 0;
-    parser.feed(bytes_of("G"), consumed);
+    EXPECT_EQ(parser.feed(bytes_of("G"), consumed), ParseResult::INCOMPLETE);
     EXPECT_TRUE(parser.in_progress());
     parser.reset();
     EXPECT_FALSE(parser.in_progress());
-    parser.feed(bytes_of("GET /x HTTP/1.1\r\nHost: a\r"), consumed);
+    EXPECT_EQ(parser.feed(bytes_of("GET /x HTTP/1.1\r\nHost: a\r"), consumed),
+              ParseResult::INCOMPLETE);
     EXPECT_TRUE(parser.in_progress());
-    parser.feed(bytes_of("\n\r\n"), consumed);
+    EXPECT_EQ(parser.feed(bytes_of("\n\r\n"), consumed), ParseResult::COMPLETE);
     EXPECT_TRUE(parser.complete());
     EXPECT_FALSE(parser.in_progress());
 }

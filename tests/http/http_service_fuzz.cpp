@@ -42,8 +42,9 @@ std::size_t stream_body(void* /*ctx*/, std::size_t offset,
 
 // The static body keeps completion allocation-free (AR-9).
 void fill_deferred(void* /*ctx*/, HttpResponse& res) {
-    res.set_body_static(StaticBody::outliving_response("deferred"),
-                        "text/plain");
+    // Nothing here depends on Content-Type.
+    static_cast<void>(res.set_body_static(
+        StaticBody::outliving_response("deferred"), "text/plain"));
 }
 
 }  // namespace
@@ -63,24 +64,29 @@ extern "C" int LLVMFuzzerTestOneInput(const std::uint8_t* data,
     const bool routes_registered =
         service.add_route("GET", "/s",
                           [](const HttpRequestView&, HttpResponse& res) {
-                              res.set_body_static(
+                              // Nothing here depends on Content-Type.
+                              static_cast<void>(res.set_body_static(
                                   StaticBody::outliving_response("static-body"),
-                                  "text/plain");
-                              return Disposition::COMPLETE;
-                          }) &&
-        service.add_route("GET", "/g",
-                          [](const HttpRequestView&, HttpResponse& res) {
-                              res.set_body_generator(
-                                  stream_body, nullptr,
-                                  "application/octet-stream");
+                                  "text/plain"));
                               return Disposition::COMPLETE;
                           }) &&
         service.add_route(
-            "POST", "/e",
-            [](const HttpRequestView& req, HttpResponse& res) {
-                res.set_body(std::string(req.body.begin(), req.body.end()));
+            "GET", "/g",
+            [](const HttpRequestView&, HttpResponse& res) {
+                // Nothing here depends on Content-Type.
+                static_cast<void>(res.set_body_generator(
+                    stream_body, nullptr, "application/octet-stream"));
                 return Disposition::COMPLETE;
             }) &&
+        service.add_route("POST", "/e",
+                          [](const HttpRequestView& req, HttpResponse& res) {
+                              // A body over the cap is answered with the fixed
+                              // 500, a path the fuzzer is meant to reach
+                              // (BR-14).
+                              static_cast<void>(res.set_body(std::string(
+                                  req.body.begin(), req.body.end())));
+                              return Disposition::COMPLETE;
+                          }) &&
         // The parked route exercises queued input, teardown and possibly
         // stale completion (AR-9).
         service.add_route(
@@ -92,7 +98,10 @@ extern "C" int LLVMFuzzerTestOneInput(const std::uint8_t* data,
     if (!routes_registered) {
         std::abort();
     }
-    service.start(80);
+    // The fake binds unless told otherwise, so failure is a harness error.
+    if (!service.start(80)) {
+        std::abort();
+    }
 
     const ConnectionId id = wire->connect();
     const std::span<const std::uint8_t> input(data, size);
@@ -116,9 +125,11 @@ extern "C" int LLVMFuzzerTestOneInput(const std::uint8_t* data,
     // A stale respond() has to be inert (AR-4, AR-9). A duplicate completion
     // must also be inert.
     for (const emb_http::RequestId parked : deferred) {
-        service.respond(parked, &fill_deferred, nullptr);
-        service.respond(parked, &fill_deferred, nullptr);
-        wire->run_pending_completions();
+        // The input decides whether the request is still live, so neither
+        // respond() result, nor whether a completion is pending, is fixed.
+        static_cast<void>(service.respond(parked, &fill_deferred, nullptr));
+        static_cast<void>(service.respond(parked, &fill_deferred, nullptr));
+        static_cast<void>(wire->run_pending_completions());
     }
 
     // Finite route output bounds this drain loop.

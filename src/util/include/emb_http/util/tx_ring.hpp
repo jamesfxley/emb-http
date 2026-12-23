@@ -48,7 +48,7 @@ class TxRing {
     /// Copy up to free_space() bytes from data into the ring. Returns the
     /// number of bytes accepted (credit semantics): a short return means the
     /// ring is full and the caller should retry after an ack() frees space.
-    std::size_t write(std::span<const std::uint8_t> data) {
+    [[nodiscard]] std::size_t write(std::span<const std::uint8_t> data) {
         const std::size_t to_copy = std::min(data.size(), free_space());
         emb_util::RingPosition tail = index_of(unsent_ + in_flight_);
         std::size_t copied = 0;

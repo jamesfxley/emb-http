@@ -63,7 +63,7 @@ TEST(SlotTableTest, StaleHandleAfterReuseDoesNotResolve) {
     Payload* first_slot = table.get(first);
     ASSERT_NE(first_slot, nullptr);
     first_slot->value = 111;
-    table.release(first);
+    EXPECT_TRUE(table.release(first));
 
     const ConnectionId second = table.acquire();
     ASSERT_TRUE(second.valid());
@@ -89,7 +89,7 @@ TEST(SlotTableTest, GenerationNeverIssuesZeroAcrossTheWrap) {
         ASSERT_TRUE(id.valid());
         ASSERT_NE(id.raw(), 0U);
         ASSERT_NE(id.generation(), 0U);
-        table.release(id);
+        EXPECT_TRUE(table.release(id));
     }
 }
 
@@ -98,7 +98,7 @@ TEST(SlotTableTest, HighWatermarkTracksPeakOccupancy) {
     const ConnectionId first = table.acquire();
     const ConnectionId second = table.acquire();
     const ConnectionId third = table.acquire();
-    table.release(second);
+    EXPECT_TRUE(table.release(second));
     EXPECT_EQ(table.active_count(), 2U);
     EXPECT_EQ(table.high_watermark(), 3U);
     (void)first;
@@ -119,7 +119,7 @@ TEST(SlotTableTest, ForEachActiveVisitsOnlyLiveSlots) {
     first_slot->value = 1;
     second_slot->value = 2;
     third_slot->value = 3;
-    table.release(second);
+    EXPECT_TRUE(table.release(second));
 
     std::vector<int> seen;
     table.for_each_active([&](ConnectionId id, Payload& payload) {
@@ -133,6 +133,6 @@ TEST(SlotTableTest, IdAtMatchesAcquireAndClearsOnRelease) {
     SlotTable<Payload, 2> table;
     const ConnectionId first = table.acquire();
     EXPECT_EQ(table.id_at(first.slot()), first);
-    table.release(first);
+    EXPECT_TRUE(table.release(first));
     EXPECT_FALSE(table.id_at(first.slot()).valid());
 }

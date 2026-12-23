@@ -161,7 +161,8 @@ class TransportBase : public ITcpTransport {
         release_slot_resources(client, *slot, reason);
         // Release before notifying so anything that inspects the transport
         // during the notification sees the connection as already closed.
-        clients_.release(client);
+        // release() refuses only a stale id, which no longer holds a slot.
+        static_cast<void>(clients_.release(client));
         notify_disconnect(client, reason);
     }
 

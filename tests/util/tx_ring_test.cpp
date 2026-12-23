@@ -51,7 +51,7 @@ TEST(TxRingTest, WriteReportsCreditAndCapsAtCapacity) {
 TEST(TxRingTest, PeekReturnsWrittenBytesInOrder) {
     TxRing<8> ring;
     auto data = iota_bytes(5, 10);
-    ring.write(data);
+    EXPECT_EQ(ring.write(data), 5U);
 
     auto peeked = ring.peek();
     ASSERT_EQ(peeked.size(), 5U);
@@ -61,7 +61,7 @@ TEST(TxRingTest, PeekReturnsWrittenBytesInOrder) {
 
 TEST(TxRingTest, BytesStayResidentUntilAckedNotWhenSent) {
     TxRing<8> ring;
-    ring.write(iota_bytes(6));
+    EXPECT_EQ(ring.write(iota_bytes(6)), 6U);
 
     ring.mark_sent(6);
     EXPECT_EQ(ring.in_flight(), 6U);
@@ -79,7 +79,7 @@ TEST(TxRingTest, BytesStayResidentUntilAckedNotWhenSent) {
 
 TEST(TxRingTest, WriteWrapsAroundPhysicalBuffer) {
     TxRing<8> ring;
-    ring.write(iota_bytes(6, 0));
+    EXPECT_EQ(ring.write(iota_bytes(6, 0)), 6U);
     ring.mark_sent(6);
     ring.ack(6);
     EXPECT_EQ(ring.free_space(), 8U);
@@ -97,7 +97,7 @@ TEST(TxRingTest, WriteWrapsAroundPhysicalBuffer) {
 
 TEST(TxRingTest, PartialAckThenRefillUsesFreedSpace) {
     TxRing<4> ring;
-    ring.write(iota_bytes(4, 0));
+    EXPECT_EQ(ring.write(iota_bytes(4, 0)), 4U);
     ring.mark_sent(4);
     ring.ack(2);
     EXPECT_EQ(ring.free_space(), 2U);
@@ -128,7 +128,7 @@ TEST(TxRingTest, InFlightBytesStayStableUntilAcked) {
     for (int iter = 0; iter < 50; ++iter) {
         while (ring.free_space() > 0) {
             std::uint8_t byte = next++;
-            ring.write(std::span<const std::uint8_t>(&byte, 1));
+            EXPECT_EQ(ring.write(std::span<const std::uint8_t>(&byte, 1)), 1U);
         }
         while (ring.unsent() > 0) {
             auto run = ring.peek();
@@ -152,7 +152,7 @@ TEST(TxRingTest, InFlightBytesStayStableUntilAcked) {
 
 TEST(TxRingTest, OverAckIsClampedToInFlight) {
     TxRing<4> ring;
-    ring.write(iota_bytes(2, 0));
+    EXPECT_EQ(ring.write(iota_bytes(2, 0)), 2U);
     ring.mark_sent(2);
     ring.ack(10);
     EXPECT_TRUE(ring.empty());
@@ -161,7 +161,7 @@ TEST(TxRingTest, OverAckIsClampedToInFlight) {
 
 TEST(TxRingTest, ClearResetsAllRegions) {
     TxRing<8> ring;
-    ring.write(iota_bytes(5));
+    EXPECT_EQ(ring.write(iota_bytes(5)), 5U);
     ring.mark_sent(3);
     ring.clear();
     EXPECT_TRUE(ring.empty());

@@ -68,7 +68,8 @@ class ConnectionId {
 
     /// Equality over the whole packed value, tag included — two ids for the
     /// same slot and generation but different tags are distinct.
-    constexpr bool operator==(const ConnectionId&) const noexcept = default;
+    [[nodiscard]] constexpr bool operator==(
+        const ConnectionId&) const noexcept = default;
 
    private:
     explicit constexpr ConnectionId(std::uint32_t raw) noexcept : raw_(raw) {}

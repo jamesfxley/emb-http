@@ -55,7 +55,7 @@ class HttpHeaders {
 
     /// Replace a header. Failure changes nothing when either length or the
     /// count exceeds capacity (BR-7).
-    bool set(std::string_view name, std::string_view value) {
+    [[nodiscard]] bool set(std::string_view name, std::string_view value) {
         if (value.size() > MAX_HEADER_VALUE) {
             return false;
         }
@@ -70,7 +70,7 @@ class HttpHeaders {
     /// §5.2).
     /// Failure leaves storage unchanged when a name, value or count exceeds
     /// capacity (BR-7).
-    bool add(std::string_view name, std::string_view value) {
+    [[nodiscard]] bool add(std::string_view name, std::string_view value) {
         Header* existing = find(name);
         if (existing == nullptr) {
             return emplace(name, value);

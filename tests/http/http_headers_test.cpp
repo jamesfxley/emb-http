@@ -12,13 +12,13 @@ using emb_http::HttpHeaders;
 
 TEST(HttpHeadersTest, StoresAndOverridesCaseInsensitively) {
     HttpHeaders headers;
-    headers.set("Content-Type", "text/plain");
-    headers.set("content-length", "42");
+    EXPECT_TRUE(headers.set("Content-Type", "text/plain"));
+    EXPECT_TRUE(headers.set("content-length", "42"));
 
     EXPECT_TRUE(headers.has("CONTENT-TYPE"));
     EXPECT_EQ(headers.get("content-length"), "42");
 
-    headers.set("Content-Length", "7");
+    EXPECT_TRUE(headers.set("Content-Length", "7"));
     EXPECT_EQ(headers.get("CONTENT-LENGTH"), "7");
 
     headers.clear();
@@ -112,7 +112,7 @@ TEST(HttpHeadersTest, RejectedAddIntoAnEmptyValueLeavesItEmpty) {
 
 TEST(HttpHeadersTest, HasSeesHeaderWithEmptyValue) {
     HttpHeaders headers;
-    headers.set("X-Flag", "");
+    EXPECT_TRUE(headers.set("X-Flag", ""));
     EXPECT_TRUE(headers.has("X-Flag"));
     EXPECT_FALSE(headers.has("X-Other"));
 }

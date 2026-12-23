@@ -25,10 +25,10 @@ class ProbeTransport final
     : public emb_http::tcp::TransportBase<ProbeSlot,
                                           emb_http::MAX_CONNECTIONS> {
    public:
-    bool listen(std::uint16_t port) override { return port != 0; }
+    [[nodiscard]] bool listen(std::uint16_t port) override { return port != 0; }
 
-    std::size_t send(ConnectionId /*client*/,
-                     std::span<const std::uint8_t> data) override {
+    [[nodiscard]] std::size_t send(
+        ConnectionId /*client*/, std::span<const std::uint8_t> data) override {
         return data.size();
     }
 
@@ -87,8 +87,9 @@ int main() {
         [](const emb_http::HttpRequestView& request,
            emb_http::HttpResponse& response) {
             if (request.uri.empty()) {
-                response.set_body_static(
-                    emb_http::StaticBody::outliving_response(STATIC_BODY));
+                // The result is discarded on purpose: nothing runs the probe.
+                static_cast<void>(response.set_body_static(
+                    emb_http::StaticBody::outliving_response(STATIC_BODY)));
             } else {
                 // The result is discarded on purpose: nothing runs the probe.
                 static_cast<void>(response.set_body("ok"));

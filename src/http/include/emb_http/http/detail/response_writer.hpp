@@ -161,8 +161,9 @@ class ResponseWriter {
     }
 
     /// Advance the response as far as the transmit ring allows.
-    PumpResult pump(ITcpTransport& transport, ITcpTransport::ConnectionId id,
-                    WriteCounters counters) {
+    [[nodiscard]] PumpResult pump(ITcpTransport& transport,
+                                  ITcpTransport::ConnectionId id,
+                                  WriteCounters counters) {
         // The interim 100 must be fully delivered before any response bytes:
         // interleaving the two heads would corrupt the stream.
         if (continue_pending()) {

@@ -38,10 +38,10 @@ class FakeTcpTransport final
         detail::DEFAULT_SIM_CAPACITY;
 
     // --- ITcpTransport ------------------------------------------------------
-    bool listen(std::uint16_t port) override;
+    [[nodiscard]] bool listen(std::uint16_t port) override;
     void close_server() override;
-    std::size_t send(ConnectionId client,
-                     std::span<const std::uint8_t> data) override;
+    [[nodiscard]] std::size_t send(ConnectionId client,
+                                   std::span<const std::uint8_t> data) override;
     [[nodiscard]] std::size_t send_credit(ConnectionId client) const override;
     void consume(ConnectionId client, std::size_t bytes) override;
     void set_idle_timeout(std::uint32_t seconds) override;
@@ -51,7 +51,7 @@ class FakeTcpTransport final
     void signal_completion() override { ++completion_signals_; }
 
     /// Deliver one recorded on_poll(), or return false if none is pending.
-    bool run_pending_completions() {
+    [[nodiscard]] bool run_pending_completions() {
         if (completion_signals_ == 0) {
             return false;
         }
@@ -119,7 +119,7 @@ class FakeTcpTransport final
 
     /// Establish a connection; fires on_connect. Returns an invalid id when the
     /// client table is full.
-    ConnectionId connect();
+    [[nodiscard]] ConnectionId connect();
 
     /// Peer sends RST: fires on_disconnect(PEER_RESET) and frees the slot.
     void reset_peer(ConnectionId client);
@@ -133,18 +133,19 @@ class FakeTcpTransport final
 
     /// Deliver bytes up to receive-window credit and return the count
     /// delivered.
-    std::size_t deliver(ConnectionId client,
-                        std::span<const std::uint8_t> data);
+    [[nodiscard]] std::size_t deliver(ConnectionId client,
+                                      std::span<const std::uint8_t> data);
     /// deliver() over the bytes of `text`, for the common case of a test
     /// feeding a request written as a string literal.
-    std::size_t deliver_text(ConnectionId client, std::string_view text);
+    [[nodiscard]] std::size_t deliver_text(ConnectionId client,
+                                           std::string_view text);
 
     /// Deliver segments inside one callback scope, stopping at teardown or a
     /// closed receive window.
     /// Return bytes delivered. Unlike repeated deliver(), disconnect
     /// notification waits until all segments finish.
-    std::size_t deliver_segmented(ConnectionId client,
-                                  std::span<const std::string_view> segments);
+    [[nodiscard]] std::size_t deliver_segmented(
+        ConnectionId client, std::span<const std::string_view> segments);
 
     /// Peer acknowledges `bytes` of transmitted data, freeing transmit-buffer
     /// space and firing on_writable with the amount freed.

@@ -37,6 +37,13 @@ emb_http_http_refusal(emb_http_former_response_name_is_the_new_type 5
     "HTTPResponse is HttpResponse")
 emb_http_http_refusal(emb_http_former_request_view_name_is_the_new_type 6
     "HTTPRequestView is HttpRequestView")
+# GCC does not report a discarded result of a virtual call that it cannot
+# resolve statically, so a call through the interface is refused by Clang only.
+if(NOT CMAKE_CXX_COMPILER_ID STREQUAL "GNU")
+    emb_http_http_refusal(emb_http_refuses_discarded_listen 7 "nodiscard")
+endif()
+emb_http_http_refusal(emb_http_refuses_discarded_header_set 8 "nodiscard")
+emb_http_http_refusal(emb_http_refuses_discarded_set_body 9 "nodiscard")
 
 # The fixed parser corpus runs in CI. libFuzzer explores generated input for
 # the parser and service.

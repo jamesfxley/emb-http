@@ -66,8 +66,8 @@ class HttpParser {
     /// Parse up to a request or error boundary and report bytes taken in
     /// consumed.
     /// Call reset() before parsing the next request.
-    ParseResult feed(std::span<const std::uint8_t> data,
-                     std::size_t& consumed) {
+    [[nodiscard]] ParseResult feed(std::span<const std::uint8_t> data,
+                                   std::size_t& consumed) {
         consumed = 0;
         if (state_ == State::DONE) {
             return result_;

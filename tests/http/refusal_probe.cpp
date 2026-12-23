@@ -5,10 +5,14 @@
 
 #include "emb_http/http/headers.hpp"
 #include "emb_http/http/message.hpp"
+#include "emb_http/tcp/tcp_transport.hpp"
 
 namespace {
 
-[[maybe_unused]] void refusal_probe() {
+[[maybe_unused]] void refusal_probe(
+    [[maybe_unused]] emb_http::ITcpTransport& transport,
+    [[maybe_unused]] emb_http::HttpHeaders& stored,
+    [[maybe_unused]] emb_http::HttpResponse& reply) {
 #if defined(PROBE) && PROBE == 1
     // The former names are deprecated aliases.
     const emb_http::HTTPHeaders* headers = nullptr;
@@ -33,6 +37,13 @@ namespace {
     static_assert(
         !std::is_same_v<emb_http::HTTPRequestView, emb_http::HttpRequestView>,
         "HTTPRequestView is HttpRequestView");
+#elif defined(PROBE) && PROBE == 7
+    // Discarding a result that reports a failure.
+    transport.listen(80);
+#elif defined(PROBE) && PROBE == 8
+    stored.set("Name", "value");
+#elif defined(PROBE) && PROBE == 9
+    reply.set_body("ok");
 #endif
 }
 

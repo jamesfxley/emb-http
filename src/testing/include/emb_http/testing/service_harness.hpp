@@ -74,7 +74,9 @@ struct ServiceHarness {
     /// this connection so far.
     [[nodiscard]] std::string round_trip(ITcpTransport::ConnectionId id,
                                          std::string_view request) const {
-        wire->deliver_text(id, request);
+        // A request the window or a closed connection cuts short shows in the
+        // response the caller reads, so the count adds nothing.
+        static_cast<void>(wire->deliver_text(id, request));
         flush(id);
         return wire->sent_text(id);
     }

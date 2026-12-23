@@ -90,7 +90,11 @@ std::size_t stream_generator(void* ctx, std::size_t offset,
 }
 
 void fill_heavy_deferred(void* /*ctx*/, HttpResponse& res) {
-    res.set_body_static(StaticBody::outliving_response("heavy"), TEXT_TYPE);
+    // As for every body set in this file: Content-Type is dropped only under
+    // a header cap too short for it, and the driver judges a route by its
+    // status and body.
+    static_cast<void>(res.set_body_static(
+        StaticBody::outliving_response("heavy"), TEXT_TYPE));
 }
 
 // The positive number after prefix, or zero when it is absent, malformed or
@@ -113,7 +117,9 @@ void bad_request(HttpResponse& res, std::string_view json) {
     res.status_code = HttpResponse::STATUS_BAD_REQUEST;
     // 11 characters into STATUS_TEXT_CAPACITY: cannot truncate.
     static_cast<void>(res.status_text.assign("Bad Request"));
-    res.set_body(json, JSON_TYPE);
+    // A refused copy is answered with the service's fixed 500 (BR-14), and
+    // a handler has nothing better to send.
+    static_cast<void>(res.set_body(json, JSON_TYPE));
 }
 
 // The response for a document that did not fit the scratch buffer. The
@@ -122,7 +128,10 @@ void json_overflow(HttpResponse& res) {
     res.status_code = STATUS_INTERNAL_SERVER_ERROR;
     // 21 characters into STATUS_TEXT_CAPACITY: cannot truncate.
     static_cast<void>(res.status_text.assign("Internal Server Error"));
-    res.set_body(R"({"error":"bench buffer too small"})", JSON_TYPE);
+    // A profile too small for this body gets the service's fixed 500 (BR-14),
+    // the same status.
+    static_cast<void>(
+        res.set_body(R"({"error":"bench buffer too small"})", JSON_TYPE));
 }
 
 void send_json(const JsonWriter& json, HttpResponse& res) {
@@ -130,7 +139,9 @@ void send_json(const JsonWriter& json, HttpResponse& res) {
         json_overflow(res);
         return;
     }
-    res.set_body(json.view(), JSON_TYPE);
+    // A document over the profile's cap is answered with the fixed 500, which
+    // the driver reads as a failed request (BR-14).
+    static_cast<void>(res.set_body(json.view(), JSON_TYPE));
 }
 
 void write_pool(JsonWriter& json, std::string_view key,
@@ -160,7 +171,9 @@ void handle_payload(const HttpRequestView& req, HttpResponse& res) {
         bad_request(res, R"({"error":"size must be 1..262144"})");
         return;
     }
-    res.set_body_generator(payload_generator, nullptr, requested, OCTET_TYPE);
+    // The body is set whether or not Content-Type fits.
+    static_cast<void>(res.set_body_generator(payload_generator, nullptr,
+                                             requested, OCTET_TYPE));
 }
 
 // The unknown-length route exercises chunked framing without per-response
@@ -172,10 +185,11 @@ void handle_stream(const HttpRequestView& req, HttpResponse& res) {
         bad_request(res, R"({"error":"size must be 1..262144"})");
         return;
     }
-    res.set_body_generator(
+    // The body is set whether or not Content-Type fits.
+    static_cast<void>(res.set_body_generator(
         stream_generator,
         std::bit_cast<void*>(static_cast<std::uintptr_t>(requested)),
-        OCTET_TYPE);
+        OCTET_TYPE));
 }
 
 // The two body modes use identical bytes to isolate copy cost in t17.
@@ -187,10 +201,11 @@ void handle_bench_static(const HttpRequestView& req, HttpResponse& res) {
         bad_request(res, R"({"error":"size must be 1..8192"})");
         return;
     }
-    res.set_body_static(
+    // The body is set whether or not Content-Type fits.
+    static_cast<void>(res.set_body_static(
         StaticBody::outliving_response(
             std::span<const std::uint8_t>(BENCH_BODY.data(), n)),
-        OCTET_TYPE);
+        OCTET_TYPE));
 }
 
 void handle_bench_buffered(const HttpRequestView& req, HttpResponse& res) {
@@ -205,11 +220,16 @@ void handle_bench_buffered(const HttpRequestView& req, HttpResponse& res) {
         res.status_code = HttpResponse::STATUS_PAYLOAD_TOO_LARGE;
         // 17 characters into STATUS_TEXT_CAPACITY: cannot truncate.
         static_cast<void>(res.status_text.assign("Payload Too Large"));
-        res.set_body(R"({"error":"over the buffered-body cap"})", JSON_TYPE);
+        // A cap too small even for this gets the service's fixed 500
+        // (BR-14).
+        static_cast<void>(res.set_body(
+            R"({"error":"over the buffered-body cap"})", JSON_TYPE));
         return;
     }
-    res.set_body(std::span<const std::uint8_t>(BENCH_BODY.data(), n),
-                 OCTET_TYPE);
+    // The size was checked against the cap above, so the copy is not refused,
+    // and the route judges bytes, not Content-Type.
+    static_cast<void>(res.set_body(
+        std::span<const std::uint8_t>(BENCH_BODY.data(), n), OCTET_TYPE));
 }
 
 // The specification's slot-layout figures hold for 4-byte pointers and the
@@ -255,15 +275,15 @@ static_assert(!CHECKED || TX_RING_CAPACITY == TX_RING_BYTES,
 
 bool Bench::register_routes() {
     bool ok = true;
-    ok = service_.add_route("GET", "/ping",
-                            [](const HttpRequestView&, HttpResponse& res) {
-                                // The literal needs no copy before the ring
-                                // (AR-2).
-                                res.set_body_static(
-                                    StaticBody::outliving_response("pong"),
-                                    TEXT_TYPE);
-                                return Disposition::COMPLETE;
-                            }) &&
+    ok = service_.add_route(
+             "GET", "/ping",
+             [](const HttpRequestView&, HttpResponse& res) {
+                 // The literal needs no copy before the ring (AR-2). The
+                 // body is set whether or not Content-Type fits.
+                 static_cast<void>(res.set_body_static(
+                     StaticBody::outliving_response("pong"), TEXT_TYPE));
+                 return Disposition::COMPLETE;
+             }) &&
          ok;
     ok = service_.add_route("GET", "/payload/*",
                             [](const HttpRequestView& req, HttpResponse& res) {
@@ -529,7 +549,9 @@ void Bench::handle_heavy(const HttpRequestView& req, HttpResponse& res) {
         return;
     }
     platform_.burn_cpu_us(ms * MICROSECONDS_PER_MILLISECOND);
-    res.set_body_static(StaticBody::outliving_response("heavy"), TEXT_TYPE);
+    // The body is set whether or not Content-Type fits.
+    static_cast<void>(res.set_body_static(
+        StaticBody::outliving_response("heavy"), TEXT_TYPE));
 }
 
 // The callback returns before poll() burns the time (AR-9).
@@ -555,7 +577,9 @@ Disposition Bench::handle_heavy_deferred(const HttpRequestView& req,
     // An occupied work table falls back to an inline response instead of
     // another deferral (BR-12).
     platform_.burn_cpu_us(ms * MICROSECONDS_PER_MILLISECOND);
-    res.set_body_static(StaticBody::outliving_response("heavy"), TEXT_TYPE);
+    // The body is set whether or not Content-Type fits.
+    static_cast<void>(res.set_body_static(
+        StaticBody::outliving_response("heavy"), TEXT_TYPE));
     return Disposition::COMPLETE;
 }
 

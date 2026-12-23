@@ -120,7 +120,7 @@ class ITcpTransport {
 
     /// Bind and start accepting connections. Returns false if the port could
     /// not be bound. Set every callback before calling this (see below).
-    virtual bool listen(std::uint16_t port) = 0;
+    [[nodiscard]] virtual bool listen(std::uint16_t port) = 0;
 
     /// Tear down every live connection (disconnect callbacks fire with
     /// SERVER_CLOSED) and stop listening.
@@ -134,8 +134,8 @@ class ITcpTransport {
     /// silently; resume on on_writable. An implementation must copy
     /// accepted bytes during the call: the writer reuses its scratch buffer
     /// after send() returns.
-    virtual std::size_t send(ConnectionId client,
-                             std::span<const std::uint8_t> data) = 0;
+    [[nodiscard]] virtual std::size_t send(
+        ConnectionId client, std::span<const std::uint8_t> data) = 0;
 
     /// Current ring free space, distinct from the just-acknowledged
     /// on_writable delta.

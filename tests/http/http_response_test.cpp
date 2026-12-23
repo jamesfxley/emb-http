@@ -28,7 +28,8 @@ using emb_http::StaticBody;
 
 TEST(HttpResponseTest, SetsBodyAndContentTypeFromString) {
     HttpResponse response;
-    response.set_body("payload", "text/plain");
+    EXPECT_EQ(response.set_body("payload", "text/plain"),
+              HttpResponse::BodyResult::SET);
 
     ASSERT_EQ(response.body.size(), 7U);
     const std::string body(response.body.begin(), response.body.end());
@@ -39,7 +40,8 @@ TEST(HttpResponseTest, SetsBodyAndContentTypeFromString) {
 TEST(HttpResponseTest, SetsBinaryBodyAndContentType) {
     HttpResponse response;
     std::vector<std::uint8_t> bytes{1, 2, 3, 4};
-    response.set_body(bytes, "application/octet-stream");
+    EXPECT_EQ(response.set_body(bytes, "application/octet-stream"),
+              HttpResponse::BodyResult::SET);
 
     EXPECT_EQ(response.body, bytes);
     EXPECT_EQ(response.headers.get("content-type"), "application/octet-stream");
@@ -51,7 +53,8 @@ TEST(HttpResponseTest, SetBodyOverTheCapAllocatesNothing) {
     constexpr std::size_t CAP =
         EMB_HTTP_ACTIVE_PROFILE::Limits::MAX_BUFFERED_BODY;
     HttpResponse res;
-    res.set_body(std::string(16, 'a'));
+    EXPECT_EQ(res.set_body(std::string(16, 'a')),
+              HttpResponse::BodyResult::SET);
     const std::string over(CAP + 1, 'x');
     HttpResponse::BodyResult result{};
     {
@@ -75,9 +78,11 @@ TEST(HttpResponseTest, SetBodyAtTheCapIsCopiedAndClearsARefusal) {
     constexpr std::size_t CAP =
         EMB_HTTP_ACTIVE_PROFILE::Limits::MAX_BUFFERED_BODY;
     HttpResponse res;
-    res.set_body(std::string(CAP + 1, 'x'));
+    EXPECT_EQ(res.set_body(std::string(CAP + 1, 'x')),
+              HttpResponse::BodyResult::REFUSED);
     ASSERT_TRUE(res.body_refused);
-    res.set_body(std::string(CAP, 'x'));
+    EXPECT_EQ(res.set_body(std::string(CAP, 'x')),
+              HttpResponse::BodyResult::SET);
     EXPECT_FALSE(res.body_refused);
     EXPECT_EQ(res.body.size(), CAP);
 }
@@ -126,9 +131,9 @@ TEST(HttpResponseTest, ResetRestoresEveryFieldToItsDefault) {
     HttpResponse response;
     response.status_code = HttpResponse::STATUS_NOT_FOUND;
     ASSERT_TRUE(response.status_text.assign("Not Found"));
-    response.headers.set("X-Trace", "abc");
-    response.set_body_static(StaticBody::outliving_response("cached"),
-                             "text/plain");
+    EXPECT_TRUE(response.headers.set("X-Trace", "abc"));
+    EXPECT_TRUE(response.set_body_static(
+        StaticBody::outliving_response("cached"), "text/plain"));
 
     response.reset();
 

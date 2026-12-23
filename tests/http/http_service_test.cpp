@@ -36,6 +36,30 @@ using ConnectionId = emb_http::ITcpTransport::ConnectionId;
 
 namespace {
 
+constexpr std::string_view GET_ROOT = "GET / HTTP/1.1\r\nHost: h\r\n\r\n";
+constexpr std::string_view GET_ID = "GET /id HTTP/1.1\r\nHost: h\r\n\r\n";
+constexpr std::string_view GET_DEFERRED =
+    "GET /defer HTTP/1.1\r\nHost: h\r\n\r\n";
+constexpr std::string_view FIRST_BYTE = "G";
+constexpr std::string_view PARTIAL_UPLOAD =
+    "POST /u HTTP/1.1\r\nHost: h\r\nContent-Length: 10\r\n\r\nab";
+constexpr std::string_view GET_BIG = "GET /big HTTP/1.1\r\nHost: h\r\n\r\n";
+constexpr std::string_view GET_BIG_AND_MORE =
+    "GET /big HTTP/1.1\r\nHost: h\r\n\r\nGET /bi";
+constexpr std::string_view ECHO_HEAD_1_0 =
+    "POST /echo HTTP/1.0\r\nHost: h\r\nContent-Length: 5\r\nExpect: "
+    "100-continue\r\n\r\n";
+constexpr std::string_view GET_PAD = "GET /pad HTTP/1.1\r\nHost: h\r\n\r\n";
+constexpr std::string_view ECHO_HEAD =
+    "POST /echo HTTP/1.1\r\nHost: h\r\nContent-Length: 5\r\nExpect: "
+    "100-continue\r\n\r\n";
+constexpr std::string_view ECHO_BODY = "hello";
+constexpr std::string_view GET_DIRECT =
+    "GET /direct HTTP/1.1\r\nHost: h\r\n\r\n";
+constexpr std::string_view GET_BODY = "GET /body HTTP/1.1\r\nHost: h\r\n\r\n";
+constexpr std::string_view GET_ROOT_CLOSE =
+    "GET / HTTP/1.1\r\nHost: h\r\nConnection: close\r\n\r\n";
+
 std::string round_trip(Harness& harness, ConnectionId id,
                        std::string_view request) {
     return harness.round_trip(id, request);
@@ -47,7 +71,7 @@ TEST(HttpServiceTest, RoutesGetRequestToHandler) {
     Harness harness;
     EXPECT_TRUE(harness.service->add_route(
         "GET", "/hello", [](const HttpRequestView&, HttpResponse& res) {
-            res.set_body("hi there");
+            EXPECT_EQ(res.set_body("hi there"), HttpResponse::BodyResult::SET);
             return Disposition::COMPLETE;
         }));
     const ConnectionId id = harness.wire->connect();
@@ -71,7 +95,7 @@ TEST(HttpServiceTest, UnknownRouteReturns404) {
 TEST(HttpServiceTest, KnownUriWrongMethodReturns405WithAllow) {
     Harness harness;
     auto ok = [](const HttpRequestView&, HttpResponse& res) {
-        res.set_body("ok");
+        EXPECT_EQ(res.set_body("ok"), HttpResponse::BodyResult::SET);
         return Disposition::COMPLETE;
     };
     EXPECT_TRUE(harness.service->add_route("GET", "/thing", ok));
@@ -95,7 +119,7 @@ TEST(HttpServiceTest, WildcardRouteContributesToAllowOn405) {
     Harness harness;
     EXPECT_TRUE(harness.service->add_route(
         "POST", "/files/*", [](const HttpRequestView&, HttpResponse& res) {
-            res.set_body("ok");
+            EXPECT_EQ(res.set_body("ok"), HttpResponse::BodyResult::SET);
             return Disposition::COMPLETE;
         }));
     const ConnectionId id = harness.wire->connect();
@@ -117,7 +141,7 @@ TEST(HttpServiceTest, AllowListsEveryMethodWithoutTruncation) {
     for (const std::string& method : methods) {
         EXPECT_TRUE(harness.service->add_route(
             method, "/x", [](const HttpRequestView&, HttpResponse& res) {
-                res.set_body("ok");
+                EXPECT_EQ(res.set_body("ok"), HttpResponse::BodyResult::SET);
                 return Disposition::COMPLETE;
             }));
     }
@@ -137,7 +161,7 @@ TEST(HttpServiceTest, HeadIsServedFromGetRouteWithoutBody) {
     Harness harness;
     EXPECT_TRUE(harness.service->add_route(
         "GET", "/page", [](const HttpRequestView&, HttpResponse& res) {
-            res.set_body("page body");
+            EXPECT_EQ(res.set_body("page body"), HttpResponse::BodyResult::SET);
             return Disposition::COMPLETE;
         }));
     const ConnectionId id = harness.wire->connect();
@@ -162,12 +186,12 @@ TEST(HttpServiceTest, ExplicitHeadRouteWinsOverGetFallback) {
     Harness harness;
     EXPECT_TRUE(harness.service->add_route(
         "GET", "/r", [](const HttpRequestView&, HttpResponse& res) {
-            res.set_body("get");
+            EXPECT_EQ(res.set_body("get"), HttpResponse::BodyResult::SET);
             return Disposition::COMPLETE;
         }));
     EXPECT_TRUE(harness.service->add_route(
         "HEAD", "/r", [](const HttpRequestView&, HttpResponse& res) {
-            res.headers.set("X-Head", "1");
+            EXPECT_TRUE(res.headers.set("X-Head", "1"));
             return Disposition::COMPLETE;
         }));
     const ConnectionId id = harness.wire->connect();
@@ -181,11 +205,11 @@ TEST(HttpServiceTest, HeadOnChunkedRouteEmitsHeadersOnlyNoLastChunk) {
     Harness harness;
     EXPECT_TRUE(harness.service->add_route(
         "GET", "/stream", [](const HttpRequestView&, HttpResponse& res) {
-            res.set_body_generator(
+            EXPECT_TRUE(res.set_body_generator(
                 [](void*, std::size_t, std::span<std::uint8_t>) {
                     return std::size_t{0};
                 },
-                nullptr, "text/plain");
+                nullptr, "text/plain"));
             return Disposition::COMPLETE;
         }));
     const ConnectionId id = harness.wire->connect();
@@ -214,7 +238,7 @@ TEST(HttpServiceTest, PostBodyIsReadableByHandler) {
     EXPECT_TRUE(harness.service->add_route(
         "POST", "/echo", [&](const HttpRequestView& req, HttpResponse& res) {
             got_body.assign(req.body.begin(), req.body.end());
-            res.set_body("ok");
+            EXPECT_EQ(res.set_body("ok"), HttpResponse::BodyResult::SET);
             return Disposition::COMPLETE;
         }));
     const ConnectionId id = harness.wire->connect();
@@ -259,11 +283,11 @@ TEST(HttpServiceTest, KeepAliveRequestCapClosesOnLastAllowed) {
     harness.service->set_keep_alive_config(cfg);
     const ConnectionId id = harness.wire->connect();
 
-    harness.wire->deliver_text(id, "GET / HTTP/1.1\r\nHost: h\r\n\r\n");
+    EXPECT_EQ(harness.wire->deliver_text(id, GET_ROOT), GET_ROOT.size());
     harness.flush(id);
     EXPECT_TRUE(harness.wire->is_open(id));
 
-    harness.wire->deliver_text(id, "GET / HTTP/1.1\r\nHost: h\r\n\r\n");
+    EXPECT_EQ(harness.wire->deliver_text(id, GET_ROOT), GET_ROOT.size());
     harness.flush(id);
     EXPECT_FALSE(harness.wire->is_open(id));
 }
@@ -273,7 +297,8 @@ TEST(HttpServiceTest, PipelinedRequestsAnsweredInOrder) {
     int n = 0;
     EXPECT_TRUE(harness.service->add_route(
         "GET", "/a", [&](const HttpRequestView&, HttpResponse& res) {
-            res.set_body(std::to_string(++n));
+            EXPECT_EQ(res.set_body(std::to_string(++n)),
+                      HttpResponse::BodyResult::SET);
             return Disposition::COMPLETE;
         }));
     const ConnectionId id = harness.wire->connect();
@@ -307,7 +332,8 @@ TEST(HttpServiceTest, LargeResponseStreamsWithoutTruncationUnderBackpressure) {
     constexpr std::size_t BODY = 200000;
     EXPECT_TRUE(harness.service->add_route(
         "GET", "/big", [&](const HttpRequestView&, HttpResponse& res) {
-            res.set_body_static(StaticBody::outliving_response(x_body(BODY)));
+            EXPECT_TRUE(res.set_body_static(
+                StaticBody::outliving_response(x_body(BODY))));
             return Disposition::COMPLETE;
         }));
     const ConnectionId id = harness.wire->connect();
@@ -362,7 +388,7 @@ TEST(HttpServiceTest, ChunkedRequestBodyIsDecodedForHandler) {
     EXPECT_TRUE(harness.service->add_route(
         "POST", "/upload", [&](const HttpRequestView& req, HttpResponse& res) {
             got.assign(req.body.begin(), req.body.end());
-            res.set_body("ok");
+            EXPECT_EQ(res.set_body("ok"), HttpResponse::BodyResult::SET);
             return Disposition::COMPLETE;
         }));
     const ConnectionId id = harness.wire->connect();
@@ -439,7 +465,8 @@ TEST(HttpServiceTest, PeerCloseAndTheTimeoutTotalAreCounted) {
     EXPECT_EQ(harness.service->statistics().disconnect_peer_closed, 1U);
 
     const ConnectionId stalled = harness.wire->connect();
-    harness.wire->deliver_text(stalled, "G");
+    EXPECT_EQ(harness.wire->deliver_text(stalled, FIRST_BYTE),
+              FIRST_BYTE.size());
     harness.wire->advance_time(6000);
     ASSERT_FALSE(harness.wire->is_open(stalled));
     EXPECT_EQ(harness.service->statistics().disconnect_timeout_header, 1U);
@@ -477,14 +504,15 @@ TEST(HttpServiceTest, ConcurrentConnectionsAreIsolated) {
     Harness harness;
     EXPECT_TRUE(harness.service->add_route(
         "GET", "/id", [](const HttpRequestView& req, HttpResponse& res) {
-            res.set_body(std::string(req.uri));
+            EXPECT_EQ(res.set_body(std::string(req.uri)),
+                      HttpResponse::BodyResult::SET);
             return Disposition::COMPLETE;
         }));
     const ConnectionId first = harness.wire->connect();
     const ConnectionId second = harness.wire->connect();
 
-    harness.wire->deliver_text(first, "GET /id HTTP/1.1\r\nHost: h\r\n\r\n");
-    harness.wire->deliver_text(second, "GET /id HTTP/1.1\r\nHost: h\r\n\r\n");
+    EXPECT_EQ(harness.wire->deliver_text(first, GET_ID), GET_ID.size());
+    EXPECT_EQ(harness.wire->deliver_text(second, GET_ID), GET_ID.size());
     harness.flush(first);
     harness.flush(second);
 
@@ -512,8 +540,8 @@ TEST(HttpServiceTest, StaticBodyIsServed) {
     static constexpr std::string_view PAGE = "static flash page";
     EXPECT_TRUE(harness.service->add_route(
         "GET", "/static", [](const HttpRequestView&, HttpResponse& res) {
-            res.set_body_static(StaticBody::outliving_response(PAGE),
-                                "text/plain");
+            EXPECT_TRUE(res.set_body_static(
+                StaticBody::outliving_response(PAGE), "text/plain"));
             return Disposition::COMPLETE;
         }));
     const ConnectionId id = harness.wire->connect();
@@ -541,8 +569,8 @@ TEST(HttpServiceTest, GeneratorBodyStreamsLargeBodyBitExactUnderBackpressure) {
     constexpr std::size_t BODY = std::size_t{256} * 1024;
     EXPECT_TRUE(harness.service->add_route(
         "GET", "/gen", [](const HttpRequestView&, HttpResponse& res) {
-            res.set_body_generator(pattern_generator, nullptr, BODY,
-                                   "application/octet-stream");
+            EXPECT_TRUE(res.set_body_generator(pattern_generator, nullptr, BODY,
+                                               "application/octet-stream"));
             return Disposition::COMPLETE;
         }));
     const ConnectionId id = harness.wire->connect();
@@ -586,8 +614,8 @@ TEST(HttpServiceTest, GeneratorIsNotReinvokedForBytesTheRingRejects) {
     CountingGenerator gen;
     EXPECT_TRUE(harness.service->add_route(
         "GET", "/gen", [&](const HttpRequestView&, HttpResponse& res) {
-            res.set_body_generator(counting_generator, &gen, BODY,
-                                   "application/octet-stream");
+            EXPECT_TRUE(res.set_body_generator(counting_generator, &gen, BODY,
+                                               "application/octet-stream"));
             return Disposition::COMPLETE;
         }));
     const ConnectionId id = harness.wire->connect();
@@ -661,7 +689,8 @@ TEST(HttpServiceTest, ChunkedGeneratorResponseRoundTrips) {
     BoundedGenerator gen{.total = 3000U};
     EXPECT_TRUE(harness.service->add_route(
         "GET", "/stream", [&](const HttpRequestView&, HttpResponse& res) {
-            res.set_body_generator(bounded_generator, &gen, "text/plain");
+            EXPECT_TRUE(
+                res.set_body_generator(bounded_generator, &gen, "text/plain"));
             return Disposition::COMPLETE;
         }));
     const ConnectionId id = harness.wire->connect();
@@ -686,7 +715,8 @@ TEST(HttpServiceTest, ChunkedResponseStreamsBitExactUnderBackpressure) {
     BoundedGenerator gen{.total = 8192U};
     EXPECT_TRUE(harness.service->add_route(
         "GET", "/stream", [&](const HttpRequestView&, HttpResponse& res) {
-            res.set_body_generator(bounded_generator, &gen, "text/plain");
+            EXPECT_TRUE(
+                res.set_body_generator(bounded_generator, &gen, "text/plain"));
             return Disposition::COMPLETE;
         }));
     const ConnectionId id = harness.wire->connect();
@@ -707,7 +737,8 @@ TEST(HttpServiceTest, ChunkedDowngradesToCloseDelimitedForHttp10) {
     BoundedGenerator gen{.total = 1000U};
     EXPECT_TRUE(harness.service->add_route(
         "GET", "/stream", [&](const HttpRequestView&, HttpResponse& res) {
-            res.set_body_generator(bounded_generator, &gen, "text/plain");
+            EXPECT_TRUE(
+                res.set_body_generator(bounded_generator, &gen, "text/plain"));
             return Disposition::COMPLETE;
         }));
     const ConnectionId id = harness.wire->connect();
@@ -732,9 +763,10 @@ TEST(HttpServiceTest, Http10DowngradeOverridesAHandlerSetKeepAliveHeader) {
     BoundedGenerator gen{.total = 300U};
     EXPECT_TRUE(harness.service->add_route(
         "GET", "/stream", [&](const HttpRequestView&, HttpResponse& res) {
-            res.headers.set("Connection", "keep-alive");
-            res.headers.set("Keep-Alive", "timeout=15");
-            res.set_body_generator(bounded_generator, &gen, "text/plain");
+            EXPECT_TRUE(res.headers.set("Connection", "keep-alive"));
+            EXPECT_TRUE(res.headers.set("Keep-Alive", "timeout=15"));
+            EXPECT_TRUE(
+                res.set_body_generator(bounded_generator, &gen, "text/plain"));
             return Disposition::COMPLETE;
         }));
     const ConnectionId id = harness.wire->connect();
@@ -759,8 +791,8 @@ TEST(HttpServiceTest, RequestCapClosesDespiteAHandlerSetKeepAliveHeader) {
     harness.service->set_keep_alive_config(config);
     EXPECT_TRUE(harness.service->add_route(
         "GET", "/ping", [](const HttpRequestView&, HttpResponse& res) {
-            res.headers.set("Connection", "keep-alive");
-            res.set_body("pong");
+            EXPECT_TRUE(res.headers.set("Connection", "keep-alive"));
+            EXPECT_EQ(res.set_body("pong"), HttpResponse::BodyResult::SET);
             return Disposition::COMPLETE;
         }));
     const ConnectionId id = harness.wire->connect();
@@ -777,12 +809,13 @@ TEST(HttpServiceTest, KeepAliveSurvivesChunkedResponse) {
     BoundedGenerator gen{.total = 500U};
     EXPECT_TRUE(harness.service->add_route(
         "GET", "/stream", [&](const HttpRequestView&, HttpResponse& res) {
-            res.set_body_generator(bounded_generator, &gen, "text/plain");
+            EXPECT_TRUE(
+                res.set_body_generator(bounded_generator, &gen, "text/plain"));
             return Disposition::COMPLETE;
         }));
     EXPECT_TRUE(harness.service->add_route(
         "GET", "/ping", [](const HttpRequestView&, HttpResponse& res) {
-            res.set_body("pong");
+            EXPECT_EQ(res.set_body("pong"), HttpResponse::BodyResult::SET);
             return Disposition::COMPLETE;
         }));
     const ConnectionId id = harness.wire->connect();
@@ -806,7 +839,8 @@ TEST(HttpServiceTest, TheCountersAccountForEveryConnection) {
     Harness harness(/*send_capacity=*/512);
     EXPECT_TRUE(harness.service->add_route(
         "GET", "/big", [](const HttpRequestView&, HttpResponse& res) {
-            res.set_body_static(StaticBody::outliving_response(x_body(100000)));
+            EXPECT_TRUE(res.set_body_static(
+                StaticBody::outliving_response(x_body(100000))));
             return Disposition::COMPLETE;
         }));
     EXPECT_TRUE(harness.service->add_route(
@@ -829,21 +863,22 @@ TEST(HttpServiceTest, TheCountersAccountForEveryConnection) {
     round_trip(harness, harness.wire->connect(),
                "GET / HTTP/1.1\r\nHost: h\r\n\r\n");
     // This connection reaches the header deadline.
-    harness.wire->deliver_text(harness.wire->connect(), "G");
+    EXPECT_EQ(harness.wire->deliver_text(harness.wire->connect(), FIRST_BYTE),
+              FIRST_BYTE.size());
     // This connection reaches the body deadline.
-    harness.wire->deliver_text(
-        harness.wire->connect(),
-        "POST /u HTTP/1.1\r\nHost: h\r\nContent-Length: 10\r\n\r\nab");
+    EXPECT_EQ(
+        harness.wire->deliver_text(harness.wire->connect(), PARTIAL_UPLOAD),
+        PARTIAL_UPLOAD.size());
     // This connection's unacknowledged response holds a write deadline.
-    harness.wire->deliver_text(harness.wire->connect(),
-                               "GET /big HTTP/1.1\r\nHost: h\r\n\r\n");
+    EXPECT_EQ(harness.wire->deliver_text(harness.wire->connect(), GET_BIG),
+              GET_BIG.size());
     // This connection reaches the drain linger deadline.
-    harness.wire->deliver_text(
-        harness.wire->connect(),
-        "GET / HTTP/1.1\r\nHost: h\r\nConnection: close\r\n\r\n");
+    EXPECT_EQ(
+        harness.wire->deliver_text(harness.wire->connect(), GET_ROOT_CLOSE),
+        GET_ROOT_CLOSE.size());
     // The pending handler retains its own deadline.
-    harness.wire->deliver_text(harness.wire->connect(),
-                               "GET /defer HTTP/1.1\r\nHost: h\r\n\r\n");
+    EXPECT_EQ(harness.wire->deliver_text(harness.wire->connect(), GET_DEFERRED),
+              GET_DEFERRED.size());
     // Sixteen seconds exceeds every deadline, including idle.
     harness.wire->advance_time(16000);
 
@@ -925,7 +960,10 @@ TEST(HttpServiceTest, HeaderTimeoutClosesSlowlorisAndCountsIt) {
     const ConnectionId id = harness.wire->connect();
     // Drip-fed bytes must not reset the header window from accept.
     for (int i = 0; i < 4; ++i) {
-        harness.wire->deliver_text(id, "G");
+        // The header window closes the connection before the last byte, which
+        // the fake then refuses.
+        EXPECT_EQ(harness.wire->deliver_text(id, FIRST_BYTE),
+                  i < 3 ? FIRST_BYTE.size() : 0U);
         harness.wire->advance_time(2000);
     }
     EXPECT_FALSE(harness.wire->is_open(id));
@@ -936,8 +974,8 @@ TEST(HttpServiceTest, BodyProgressTimeoutClosesStalledUpload) {
     Harness harness;
     const ConnectionId id = harness.wire->connect();
     // The completed head switches timing to body progress (TR-2).
-    harness.wire->deliver_text(
-        id, "POST /u HTTP/1.1\r\nHost: h\r\nContent-Length: 10\r\n\r\nab");
+    EXPECT_EQ(harness.wire->deliver_text(id, PARTIAL_UPLOAD),
+              PARTIAL_UPLOAD.size());
     ASSERT_TRUE(harness.wire->is_open(id));
     harness.wire->advance_time(4000);
     EXPECT_TRUE(harness.wire->is_open(id));
@@ -950,8 +988,8 @@ TEST(HttpServiceTest, BodyProgressTimeoutClosesStalledUpload) {
 TEST(HttpServiceTest, BodyProgressTimeoutFiresWithinItsBand) {
     Harness harness;
     const ConnectionId id = harness.wire->connect();
-    harness.wire->deliver_text(
-        id, "POST /u HTTP/1.1\r\nHost: h\r\nContent-Length: 10\r\n\r\nab");
+    EXPECT_EQ(harness.wire->deliver_text(id, PARTIAL_UPLOAD),
+              PARTIAL_UPLOAD.size());
     harness.wire->advance_time(4800);
     EXPECT_TRUE(harness.wire->is_open(id));
     harness.wire->advance_time(400);
@@ -1002,11 +1040,12 @@ TEST(HttpServiceTest, WriteStallTimeoutClosesSlowReader) {
         /*send_capacity=*/512);
     EXPECT_TRUE(harness.service->add_route(
         "GET", "/big", [](const HttpRequestView&, HttpResponse& res) {
-            res.set_body_static(StaticBody::outliving_response(x_body(100000)));
+            EXPECT_TRUE(res.set_body_static(
+                StaticBody::outliving_response(x_body(100000))));
             return Disposition::COMPLETE;
         }));
     const ConnectionId id = harness.wire->connect();
-    harness.wire->deliver_text(id, "GET /big HTTP/1.1\r\nHost: h\r\n\r\n");
+    EXPECT_EQ(harness.wire->deliver_text(id, GET_BIG), GET_BIG.size());
     // The 10 s write deadline should fire without ACK progress.
     ASSERT_TRUE(harness.wire->is_open(id));
     harness.wire->advance_time(11000);
@@ -1020,11 +1059,12 @@ TEST(HttpServiceTest, WriteStallTimeoutFiresWithinItsBand) {
     Harness harness(/*send_capacity=*/512);
     EXPECT_TRUE(harness.service->add_route(
         "GET", "/big", [](const HttpRequestView&, HttpResponse& res) {
-            res.set_body_static(StaticBody::outliving_response(x_body(100000)));
+            EXPECT_TRUE(res.set_body_static(
+                StaticBody::outliving_response(x_body(100000))));
             return Disposition::COMPLETE;
         }));
     const ConnectionId id = harness.wire->connect();
-    harness.wire->deliver_text(id, "GET /big HTTP/1.1\r\nHost: h\r\n\r\n");
+    EXPECT_EQ(harness.wire->deliver_text(id, GET_BIG), GET_BIG.size());
     harness.wire->advance_time(9800);
     EXPECT_TRUE(harness.wire->is_open(id));
     harness.wire->advance_time(400);
@@ -1039,12 +1079,13 @@ TEST(HttpServiceTest,
     Harness harness(/*send_capacity=*/512);
     EXPECT_TRUE(harness.service->add_route(
         "GET", "/big", [](const HttpRequestView&, HttpResponse& res) {
-            res.set_body_static(StaticBody::outliving_response(x_body(4000)));
+            EXPECT_TRUE(res.set_body_static(
+                StaticBody::outliving_response(x_body(4000))));
             return Disposition::COMPLETE;
         }));
     const ConnectionId id = harness.wire->connect();
-    harness.wire->deliver_text(id,
-                               "GET /big HTTP/1.1\r\nHost: h\r\n\r\nGET /bi");
+    EXPECT_EQ(harness.wire->deliver_text(id, GET_BIG_AND_MORE),
+              GET_BIG_AND_MORE.size());
     harness.flush(id);
     ASSERT_TRUE(harness.wire->is_open(id));
 
@@ -1063,20 +1104,17 @@ TEST(HttpServiceTest, Expect100ContinueEmittedBeforeBody) {
     EXPECT_TRUE(harness.service->add_route(
         "POST", "/echo", [&](const HttpRequestView& req, HttpResponse& res) {
             got.assign(req.body.begin(), req.body.end());
-            res.set_body("ok");
+            EXPECT_EQ(res.set_body("ok"), HttpResponse::BodyResult::SET);
             return Disposition::COMPLETE;
         }));
     const ConnectionId id = harness.wire->connect();
-    harness.wire->deliver_text(
-        id,
-        "POST /echo HTTP/1.1\r\nHost: h\r\nContent-Length: 5\r\n"
-        "Expect: 100-continue\r\n\r\n");
+    EXPECT_EQ(harness.wire->deliver_text(id, ECHO_HEAD), ECHO_HEAD.size());
     harness.flush(id);
     const std::string interim = harness.wire->sent_text(id);
     EXPECT_NE(interim.find("HTTP/1.1 100 Continue\r\n\r\n"), std::string::npos);
     ASSERT_TRUE(harness.wire->is_open(id));
 
-    harness.wire->deliver_text(id, "hello");
+    EXPECT_EQ(harness.wire->deliver_text(id, ECHO_BODY), ECHO_BODY.size());
     harness.flush(id);
     EXPECT_EQ(got, "hello");
     const std::string full = harness.wire->sent_text(id);
@@ -1092,21 +1130,19 @@ TEST(HttpServiceTest, Http10IgnoresContinueExpectation) {
     EXPECT_TRUE(harness.service->add_route(
         "POST", "/echo", [&](const HttpRequestView& req, HttpResponse& res) {
             got.assign(req.body.begin(), req.body.end());
-            res.set_body("ok");
+            EXPECT_EQ(res.set_body("ok"), HttpResponse::BodyResult::SET);
             return Disposition::COMPLETE;
         }));
     const ConnectionId id = harness.wire->connect();
     // The head alone must not produce an interim response.
-    harness.wire->deliver_text(
-        id,
-        "POST /echo HTTP/1.0\r\nHost: h\r\nContent-Length: 5\r\n"
-        "Expect: 100-continue\r\n\r\n");
+    EXPECT_EQ(harness.wire->deliver_text(id, ECHO_HEAD_1_0),
+              ECHO_HEAD_1_0.size());
     harness.flush(id);
     const std::string interim = harness.wire->sent_text(id);
     EXPECT_TRUE(interim.empty());
     ASSERT_TRUE(harness.wire->is_open(id));
 
-    harness.wire->deliver_text(id, "hello");
+    EXPECT_EQ(harness.wire->deliver_text(id, ECHO_BODY), ECHO_BODY.size());
     harness.flush(id);
     EXPECT_EQ(got, "hello");
     const std::string full = harness.wire->sent_text(id);
@@ -1121,14 +1157,15 @@ TEST(HttpServiceTest, PartiallyAcceptedContinueResumesWithoutCorruption) {
     auto add_routes = [](Harness& harness, std::string& got) {
         EXPECT_TRUE(harness.service->add_route(
             "GET", "/pad", [](const HttpRequestView&, HttpResponse& res) {
-                res.set_body(std::string(256, 'p'));
+                EXPECT_EQ(res.set_body(std::string(256, 'p')),
+                          HttpResponse::BodyResult::SET);
                 return Disposition::COMPLETE;
             }));
         EXPECT_TRUE(harness.service->add_route(
             "POST", "/echo",
             [&got](const HttpRequestView& req, HttpResponse& res) {
                 got.assign(req.body.begin(), req.body.end());
-                res.set_body("ok");
+                EXPECT_EQ(res.set_body("ok"), HttpResponse::BodyResult::SET);
                 return Disposition::COMPLETE;
             }));
     };
@@ -1149,15 +1186,12 @@ TEST(HttpServiceTest, PartiallyAcceptedContinueResumesWithoutCorruption) {
     std::string got;
     add_routes(harness, got);
     const ConnectionId id = harness.wire->connect();
-    harness.wire->deliver_text(id, "GET /pad HTTP/1.1\r\nHost: h\r\n\r\n");
-    harness.wire->deliver_text(
-        id,
-        "POST /echo HTTP/1.1\r\nHost: h\r\nContent-Length: 5\r\n"
-        "Expect: 100-continue\r\n\r\n");
+    EXPECT_EQ(harness.wire->deliver_text(id, GET_PAD), GET_PAD.size());
+    EXPECT_EQ(harness.wire->deliver_text(id, ECHO_HEAD), ECHO_HEAD.size());
     EXPECT_EQ(harness.wire->send_inflight(id), pad_size + 10);
 
     harness.flush(id);
-    harness.wire->deliver_text(id, "hello");
+    EXPECT_EQ(harness.wire->deliver_text(id, ECHO_BODY), ECHO_BODY.size());
     harness.flush(id);
 
     const std::string full = harness.wire->sent_text(id);
@@ -1178,10 +1212,10 @@ TEST(HttpServiceTest, OversizedResponseHeadYields500NotSilentClose) {
     EXPECT_TRUE(harness.service->add_route(
         "GET", "/big", [](const HttpRequestView&, HttpResponse& res) {
             for (int i = 0; i < 12; ++i) {
-                res.headers.set("X-Pad-" + std::to_string(i),
-                                std::string(120, 'v'));
+                EXPECT_TRUE(res.headers.set("X-Pad-" + std::to_string(i),
+                                            std::string(120, 'v')));
             }
-            res.set_body("x");
+            EXPECT_EQ(res.set_body("x"), HttpResponse::BodyResult::SET);
             return Disposition::COMPLETE;
         }));
     const ConnectionId id = harness.wire->connect();
@@ -1198,10 +1232,11 @@ TEST(HttpServiceTest, OversizedResponseHeadSendsOnlyTheFixed500) {
     EXPECT_TRUE(harness.service->add_route(
         "GET", "/big", [](const HttpRequestView&, HttpResponse& res) {
             for (int i = 0; i < 12; ++i) {
-                res.headers.set("X-Pad-" + std::to_string(i),
-                                std::string(120, 'v'));
+                EXPECT_TRUE(res.headers.set("X-Pad-" + std::to_string(i),
+                                            std::string(120, 'v')));
             }
-            res.set_body("handler-body");
+            EXPECT_EQ(res.set_body("handler-body"),
+                      HttpResponse::BodyResult::SET);
             return Disposition::COMPLETE;
         }));
     const ConnectionId id = harness.wire->connect();
@@ -1220,7 +1255,8 @@ TEST(HttpServiceTest, CopiedBodyOverTheCapIsAnswered500) {
     constexpr std::size_t CAP = HttpService::Limits::MAX_BUFFERED_BODY;
     EXPECT_TRUE(harness.service->add_route(
         "GET", "/over", [](const HttpRequestView&, HttpResponse& res) {
-            res.set_body(std::string(CAP + 1, 'x'));
+            EXPECT_EQ(res.set_body(std::string(CAP + 1, 'x')),
+                      HttpResponse::BodyResult::REFUSED);
             return Disposition::COMPLETE;
         }));
     const ConnectionId id = harness.wire->connect();
@@ -1271,7 +1307,7 @@ TEST(HttpServiceTest, SpareBodyCapacityIsNotCarriedIntoTheSlot) {
         }));
     const ConnectionId id = harness.wire->connect();
     const std::size_t before = emb_util::HeapWatermark::in_use_bytes();
-    harness.wire->deliver_text(id, "GET /direct HTTP/1.1\r\nHost: h\r\n\r\n");
+    EXPECT_EQ(harness.wire->deliver_text(id, GET_DIRECT), GET_DIRECT.size());
     ASSERT_GT(harness.wire->send_inflight(id),
               0U);  // One copied body within the cap may remain in flight.
     EXPECT_LE(emb_util::HeapWatermark::in_use_bytes(),
@@ -1291,16 +1327,17 @@ TEST(HttpServiceTest, ACopiedBodyStalledMidSendIsFreedWhenThePeerResets) {
             "GET", "/body",
             [copied](const HttpRequestView&, HttpResponse& res) {
                 if (copied) {
-                    res.set_body(x_body(CAP));
+                    EXPECT_EQ(res.set_body(x_body(CAP)),
+                              HttpResponse::BodyResult::SET);
                 } else {
-                    res.set_body_static(
-                        StaticBody::outliving_response(x_body(CAP)));
+                    EXPECT_TRUE(res.set_body_static(
+                        StaticBody::outliving_response(x_body(CAP))));
                 }
                 return Disposition::COMPLETE;
             }));
         const ConnectionId id = harness.wire->connect();
         const std::size_t before = emb_util::HeapWatermark::in_use_bytes();
-        harness.wire->deliver_text(id, "GET /body HTTP/1.1\r\nHost: h\r\n\r\n");
+        EXPECT_EQ(harness.wire->deliver_text(id, GET_BODY), GET_BODY.size());
         EXPECT_GT(harness.wire->send_inflight(id), 0U);
         harness.wire->reset_peer(id);
         return emb_util::HeapWatermark::in_use_bytes() - before;
@@ -1322,10 +1359,11 @@ TEST(HttpServiceTest, ASentCopiedBodyIsNotHeldByTheSlot) {
             "GET", "/body",
             [copied](const HttpRequestView&, HttpResponse& res) {
                 if (copied) {
-                    res.set_body(x_body(CAP));
+                    EXPECT_EQ(res.set_body(x_body(CAP)),
+                              HttpResponse::BodyResult::SET);
                 } else {
-                    res.set_body_static(
-                        StaticBody::outliving_response(x_body(CAP)));
+                    EXPECT_TRUE(res.set_body_static(
+                        StaticBody::outliving_response(x_body(CAP))));
                 }
                 return Disposition::COMPLETE;
             }));
@@ -1349,7 +1387,8 @@ TEST(HttpServiceTest, CopiedBodyAtTheCapIsServed) {
     constexpr std::size_t CAP = HttpService::Limits::MAX_BUFFERED_BODY;
     EXPECT_TRUE(harness.service->add_route(
         "GET", "/at", [](const HttpRequestView&, HttpResponse& res) {
-            res.set_body(std::string(CAP, 'x'));
+            EXPECT_EQ(res.set_body(std::string(CAP, 'x')),
+                      HttpResponse::BodyResult::SET);
             return Disposition::COMPLETE;
         }));
     const ConnectionId id = harness.wire->connect();
@@ -1365,8 +1404,8 @@ TEST(HttpServiceTest, DrainCloseLingerTimeoutFires) {
     const ConnectionId id = harness.wire->connect();
     // Without ACKs, TR-5 must reclaim the connection waiting for its close to
     // drain.
-    harness.wire->deliver_text(
-        id, "GET / HTTP/1.1\r\nHost: h\r\nConnection: close\r\n\r\n");
+    EXPECT_EQ(harness.wire->deliver_text(id, GET_ROOT_CLOSE),
+              GET_ROOT_CLOSE.size());
     ASSERT_TRUE(harness.wire->is_open(id));
     harness.wire->advance_time(1500);
     EXPECT_TRUE(harness.wire->is_open(id));
@@ -1380,8 +1419,8 @@ TEST(HttpServiceTest, DrainCloseLingerTimeoutFires) {
 TEST(HttpServiceTest, DrainCloseLingerFiresWithinItsBand) {
     Harness harness;
     const ConnectionId id = harness.wire->connect();
-    harness.wire->deliver_text(
-        id, "GET / HTTP/1.1\r\nHost: h\r\nConnection: close\r\n\r\n");
+    EXPECT_EQ(harness.wire->deliver_text(id, GET_ROOT_CLOSE),
+              GET_ROOT_CLOSE.size());
     harness.wire->advance_time(1800);
     EXPECT_TRUE(harness.wire->is_open(id));
     harness.wire->advance_time(400);
@@ -1398,7 +1437,7 @@ TEST(HttpServiceTest, PipelinedRequestBehindCloseIsNotDispatched) {
     ASSERT_TRUE(harness.service->add_route(
         "GET", "/x", [&](const HttpRequestView&, HttpResponse& response) {
             ++dispatched;
-            response.set_body("ok");
+            EXPECT_EQ(response.set_body("ok"), HttpResponse::BodyResult::SET);
             return Disposition::COMPLETE;
         }));
 
@@ -1407,7 +1446,8 @@ TEST(HttpServiceTest, PipelinedRequestBehindCloseIsNotDispatched) {
         "GET /x HTTP/1.1\r\nHost: h\r\nConnection: close\r\n\r\n",
         "GET /x HTTP/1.1\r\nHost: h\r\n\r\n",
     };
-    harness.wire->deliver_segmented(id, segments);
+    EXPECT_EQ(harness.wire->deliver_segmented(id, segments),
+              segments[0].size() + segments[1].size());
     harness.flush(id);
 
     EXPECT_EQ(dispatched, 1) << "the request behind the close was served";
@@ -1485,8 +1525,8 @@ TEST(HttpServiceTest, HandlerSetContentLengthDoesNotReachTheWire) {
     EXPECT_TRUE(harness.service->add_route(
         "GET", "/lie", [](const HttpRequestView&, HttpResponse& res) {
             EXPECT_TRUE(res.headers.set("Content-Length", "1024"));
-            res.set_body_static(StaticBody::outliving_response(BODY),
-                                "text/plain");
+            EXPECT_TRUE(res.set_body_static(
+                StaticBody::outliving_response(BODY), "text/plain"));
             return Disposition::COMPLETE;
         }));
     const ConnectionId id = harness.wire->connect();
@@ -1508,7 +1548,8 @@ TEST(HttpServiceTest, HandlerSetContentLengthOnAGeneratorBodyIsDropped) {
     EXPECT_TRUE(harness.service->add_route(
         "GET", "/stream", [&](const HttpRequestView&, HttpResponse& res) {
             EXPECT_TRUE(res.headers.set("Content-Length", "300"));
-            res.set_body_generator(bounded_generator, &gen, "text/plain");
+            EXPECT_TRUE(
+                res.set_body_generator(bounded_generator, &gen, "text/plain"));
             return Disposition::COMPLETE;
         }));
     const ConnectionId id = harness.wire->connect();
@@ -1526,8 +1567,8 @@ TEST(HttpServiceTest, HandlerSetTransferEncodingDoesNotReachTheWire) {
     EXPECT_TRUE(harness.service->add_route(
         "GET", "/te", [](const HttpRequestView&, HttpResponse& res) {
             EXPECT_TRUE(res.headers.set("Transfer-Encoding", "chunked"));
-            res.set_body_static(StaticBody::outliving_response("hello"),
-                                "text/plain");
+            EXPECT_TRUE(res.set_body_static(
+                StaticBody::outliving_response("hello"), "text/plain"));
             return Disposition::COMPLETE;
         }));
     const ConnectionId id = harness.wire->connect();
@@ -1574,7 +1615,9 @@ TEST(HttpServiceTest, ARequestDeliveredOneByteAtATimeIsAnsweredIdentically) {
     const auto serve = [](Harness& harness) {
         EXPECT_TRUE(harness.service->add_route(
             "POST", "/echo", [](const HttpRequestView& req, HttpResponse& res) {
-                res.set_body(std::string(req.body.begin(), req.body.end()));
+                EXPECT_EQ(
+                    res.set_body(std::string(req.body.begin(), req.body.end())),
+                    HttpResponse::BodyResult::SET);
                 return Disposition::COMPLETE;
             }));
     };
@@ -1605,7 +1648,8 @@ TEST(HttpServiceTest, PipelinedRequestsDeliveredOneByteAtATimeBothAnswered) {
     Harness harness;
     EXPECT_TRUE(harness.service->add_route(
         "GET", "/a", [&served](const HttpRequestView&, HttpResponse& res) {
-            res.set_body(std::to_string(++served));
+            EXPECT_EQ(res.set_body(std::to_string(++served)),
+                      HttpResponse::BodyResult::SET);
             return Disposition::COMPLETE;
         }));
     const ConnectionId id = harness.wire->connect();
@@ -1635,13 +1679,15 @@ TEST(HttpServiceTest, APipelinedRequestHeadMaySpanTwoArrivals) {
     EXPECT_TRUE(harness.service->add_route(
         "GET", "/a", [&uris](const HttpRequestView& req, HttpResponse& res) {
             uris.emplace_back(req.uri);
-            res.set_body(std::string(req.uri));
+            EXPECT_EQ(res.set_body(std::string(req.uri)),
+                      HttpResponse::BodyResult::SET);
             return Disposition::COMPLETE;
         }));
     EXPECT_TRUE(harness.service->add_route(
         "GET", "/bb", [&uris](const HttpRequestView& req, HttpResponse& res) {
             uris.emplace_back(req.uri);
-            res.set_body(std::string(req.uri));
+            EXPECT_EQ(res.set_body(std::string(req.uri)),
+                      HttpResponse::BodyResult::SET);
             return Disposition::COMPLETE;
         }));
     const ConnectionId id = harness.wire->connect();
@@ -1703,9 +1749,11 @@ std::size_t allocations_in_one_turn_pair(Harness& harness, ConnectionId id) {
     constexpr std::string_view GENERATOR_REQUEST =
         "GET /generated HTTP/1.1\r\nHost: h\r\n\r\n";
     const emb_util::testing::AllocationGuard guard;
-    harness.wire->deliver_text(id, STATIC_REQUEST);
+    EXPECT_EQ(harness.wire->deliver_text(id, STATIC_REQUEST),
+              STATIC_REQUEST.size());
     harness.flush(id);
-    harness.wire->deliver_text(id, GENERATOR_REQUEST);
+    EXPECT_EQ(harness.wire->deliver_text(id, GENERATOR_REQUEST),
+              GENERATOR_REQUEST.size());
     harness.flush(id);
     return emb_util::testing::AllocationGuard::count();
 }
@@ -1739,15 +1787,16 @@ TEST(HttpServiceTest, StaticBodyAndGeneratorRoutesAllocateNothingAfterStart) {
     harness.service->set_keep_alive_config(keep_alive);
     EXPECT_TRUE(harness.service->add_route(
         "GET", "/static", [](const HttpRequestView&, HttpResponse& res) {
-            res.set_body_static(
-                StaticBody::outliving_response(STATIC_BODY_TEXT), "text/plain");
+            EXPECT_TRUE(res.set_body_static(
+                StaticBody::outliving_response(STATIC_BODY_TEXT),
+                "text/plain"));
             return Disposition::COMPLETE;
         }));
     EXPECT_TRUE(harness.service->add_route(
         "GET", "/generated", [](const HttpRequestView&, HttpResponse& res) {
-            res.set_body_generator(pattern_generator, nullptr,
-                                   STATIC_BODY_TEXT.size(),
-                                   "application/octet-stream");
+            EXPECT_TRUE(res.set_body_generator(pattern_generator, nullptr,
+                                               STATIC_BODY_TEXT.size(),
+                                               "application/octet-stream"));
             return Disposition::COMPLETE;
         }));
     const ConnectionId id = harness.wire->connect();
@@ -1804,7 +1853,7 @@ TEST(HttpServiceTest, PipelinedBurstLargerThanTheWindowIsNeverDropped) {
     harness.service->set_keep_alive_config(keep_alive);
     EXPECT_TRUE(harness.service->add_route(
         "GET", "/p", [](const HttpRequestView&, HttpResponse& res) {
-            res.set_body("ok");
+            EXPECT_EQ(res.set_body("ok"), HttpResponse::BodyResult::SET);
             return Disposition::COMPLETE;
         }));
     const ConnectionId id = harness.wire->connect();

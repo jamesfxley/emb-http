@@ -240,15 +240,16 @@ struct HttpResponse {
     /// \return false if the type exceeds capacity or the header table is
     /// full. The response then lacks Content-Type, so a handler using request
     /// data should check.
-    bool set_content_type(std::string_view type) {
+    [[nodiscard]] bool set_content_type(std::string_view type) {
         return headers.set("Content-Type", type);
     }
 
     /// Copy content into the body. An oversized body leaves no allocation and
     /// produces a fixed 500 with close (BR-14).
     /// \return The outcome recorded in BodyResult.
-    BodyResult set_body(std::string_view content,
-                        std::string_view content_type = "text/plain") {
+    [[nodiscard]] BodyResult set_body(
+        std::string_view content,
+        std::string_view content_type = "text/plain") {
         body_mode = BodyMode::BUFFERED;
         if (content.size() > MAX_COPIED_BODY) {
             refuse_body();
@@ -265,7 +266,7 @@ struct HttpResponse {
 
     /// Copy binary data into the body, subject to MAX_COPIED_BODY.
     /// \return what was done; see BodyResult.
-    BodyResult set_body(
+    [[nodiscard]] BodyResult set_body(
         std::span<const std::uint8_t> data,
         std::string_view content_type = "application/octet-stream") {
         body_mode = BodyMode::BUFFERED;
@@ -282,8 +283,9 @@ struct HttpResponse {
 
     /// Uses storage that outlives the response, copying only into the TX
     /// ring. \return Whether Content-Type fit; the body is set either way.
-    bool set_body_static(StaticBody data, std::string_view content_type =
-                                              "application/octet-stream") {
+    [[nodiscard]] bool set_body_static(
+        StaticBody data,
+        std::string_view content_type = "application/octet-stream") {
         body_mode = BodyMode::STATIC_VIEW;
         body_refused = false;
         static_body = data;
@@ -292,7 +294,7 @@ struct HttpResponse {
 
     /// Generates length bytes using bounded memory (AR-5). \return Whether
     /// Content-Type fit; the body is set either way.
-    bool set_body_generator(
+    [[nodiscard]] bool set_body_generator(
         BodyGenerator fn, void* ctx, std::size_t length,
         std::string_view content_type = "application/octet-stream") {
         body_mode = BodyMode::GENERATOR;
@@ -306,7 +308,7 @@ struct HttpResponse {
     /// Generates until fn returns zero, using bounded memory (NR-6, AR-5).
     /// HTTP/1.1 uses chunked framing; HTTP/1.0 uses close-delimited framing.
     /// \return Whether Content-Type fit; the body is set either way.
-    bool set_body_generator(
+    [[nodiscard]] bool set_body_generator(
         BodyGenerator fn, void* ctx,
         std::string_view content_type = "application/octet-stream") {
         return set_body_generator(fn, ctx, CHUNKED_LENGTH, content_type);

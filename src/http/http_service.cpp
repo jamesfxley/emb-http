@@ -151,9 +151,13 @@ void make_method_not_allowed(HttpResponse& response,
         }
         append(methods[i]);
     }
-    response.headers.set("Allow", std::string_view(allow.data(), len));
-    response.set_body_static(StaticBody::outliving_response(REASON_405),
-                             "text/plain");
+    // The handler was not run, so the header table is empty, and the value
+    // fits by the static_assert on ALLOW_BUFFER. Only a header-name cap too
+    // short for the name drops either header, and the 405 is sent regardless.
+    static_cast<void>(
+        response.headers.set("Allow", std::string_view(allow.data(), len)));
+    static_cast<void>(response.set_body_static(
+        StaticBody::outliving_response(REASON_405), "text/plain"));
 }
 
 // Framing comes from the body mode. Handler framing headers are discarded.
