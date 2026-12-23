@@ -160,3 +160,17 @@
     "permissions":
       "contents": "read"
       "actions": "read"
+  "check_firmware":
+    "runs-on": "ubuntu-26.04"
+    "if": "${{ github.event_name != 'schedule' }}"
+    "concurrency":
+      "group": "${{ github.workflow }}-firmware-${{ strategy.job-index || 0 }}-${{ github.ref == 'refs/heads/main' && github.run_id || github.ref }}"
+      "cancel-in-progress": "${{ github.ref != 'refs/heads/main' }}"
+    "steps":
+      - {"uses": "actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8", "with": {"fetch-depth": 0, "submodules": "recursive", "persist-credentials": false}}
+      - {"name": "Resolve tool packages", "id": "apt", "run": "digest=$(python3 dev.py toolchain packages --hash)\nweek=$(date -u +%G-W%V)\nkey=\"\"\nif [ -n \"$digest\" ]; then key=\"apt-ubuntu-26.04-$week-$digest\"; fi\necho \"key=$key\" >> \"$GITHUB_OUTPUT\""}
+      - {"name": "Restore apt packages", "id": "apt-cache", "if": "${{ steps.apt.outputs.key != '' }}", "uses": "actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9", "with": {"path": "~/.cache/house-apt/archives/*.deb\n~/.cache/house-apt/lists/*_*", "key": "${{ steps.apt.outputs.key }}"}}
+      - {"name": "Prepare declared tools", "run": "python3 dev.py toolchain install --system --apt-cache ~/.cache/house-apt", "timeout-minutes": 20}
+      - {"name": "Save apt packages", "if": "${{ steps.apt.outputs.key != '' && steps.apt-cache.outputs.cache-hit != 'true' }}", "uses": "actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9", "with": {"path": "~/.cache/house-apt/archives/*.deb\n~/.cache/house-apt/lists/*_*", "key": "${{ steps.apt.outputs.key }}"}}
+      - {"name": "Prepare firmware input 1", "run": "python3 dev.py build --tree cross-m33"}
+      - {"name": "Check firmware", "run": "python3 dev.py check --ci --group firmware"}

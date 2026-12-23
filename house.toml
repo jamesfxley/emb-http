@@ -2,6 +2,7 @@
 platform = "infra"
 repository = "https://github.com/jamesfxley/house.git"
 languages = ["cxx", "python"]
+toolchains = ["arm-none-eabi"]
 licence = "MIT"
 
 [packages.root]
@@ -9,6 +10,7 @@ path = "."
 consumer_executables = ["consumer_smoke"]
 [packages.root.modes]
 host = "build-test-install"
+cross-m33 = "build-install"
 
 [[packages.root.consumer_cases]]
 name = "default"
@@ -22,6 +24,18 @@ tree = "host"
 producer_args = ["-DEMB_HTTP_PROFILE=p8-rp2350"]
 consumer_args = ["-DCMAKE_CXX_FLAGS=-DEXPECT_P8"]
 expect = "runs"
+
+[[trees]]
+name = "cross-m33"
+profile = "house.cross:cortex_m33"
+
+# The budgets of the service probe (AR-15).
+[[footprint]]
+name = "service probe, Cortex-M33"
+tree = "cross-m33"
+image = "tests/firmware/emb_http_probe.elf"
+ram_kib = 8
+flash_kib = 104
 
 [ci.axes]
 profile = "EMB_HTTP_PROFILE"

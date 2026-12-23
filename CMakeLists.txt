@@ -27,6 +27,18 @@ house_cxx_declare_tests_option(EMB_HTTP)
 # unavailable.
 house_cxx_declare_fuzzers_option(EMB_HTTP)
 
+# The cross probe links the library freestanding and supplies the footprint
+# image (AR-15). It defaults on only for a top-level cross build.
+house_cxx_declare_probe_option(EMB_HTTP)
+
+# The probe's claim covers the library sources, so they compile as the probe
+# does, without exceptions or RTTI (AR-15).
+if(EMB_HTTP_ENABLE_FIRMWARE_PROBE)
+    add_compile_options(
+        $<$<COMPILE_LANGUAGE:CXX>:-fno-exceptions>
+        $<$<COMPILE_LANGUAGE:CXX>:-fno-rtti>)
+endif()
+
 # The top-level project owns package exports.
 house_cxx_declare_install_option(EMB_HTTP)
 
@@ -43,6 +55,10 @@ add_subdirectory(src)
 if(EMB_HTTP_ENABLE_TESTS)
     house_cxx_enable_gtest()
     add_subdirectory(tests)
+endif()
+
+if(EMB_HTTP_ENABLE_FIRMWARE_PROBE)
+    add_subdirectory(tests/firmware)
 endif()
 
 if(EMB_HTTP_ENABLE_INSTALL)

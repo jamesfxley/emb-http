@@ -14,6 +14,11 @@
 #include "emb_http/tcp/transport_base.hpp"
 #include "emb_http/testing/fake_tcp_transport.hpp"
 
+// The installed headers and the package version agree.
+static_assert(emb_http::VERSION_MAJOR == EMB_HTTP_FOUND_VERSION_MAJOR &&
+              emb_http::VERSION_MINOR == EMB_HTTP_FOUND_VERSION_MINOR &&
+              emb_http::VERSION_PATCH == EMB_HTTP_FOUND_VERSION_PATCH);
+
 namespace {
 
 using Profile = EMB_HTTP_ACTIVE_PROFILE;
