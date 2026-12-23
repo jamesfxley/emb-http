@@ -74,35 +74,9 @@ written. The resource budgets are replaced rather than extended.
 
 emb-http and every transport adapter.
 
-## FW-4 — Automated tests of the bench driver
+## FW-4 — Built
 
-### What is absent
-
-`tools/bench/bench.py` has no automated tests.
-
-### Why it is not built
-
-This repository has no Python test gate, and a runner added for one file would
-be machinery the repository's gates do not run. The driver's verdicts are
-exercised only when an adapter runs it against a target.
-
-### What would have to be true to build it
-
-The repository gains a Python test gate. The first targets are the pure
-helpers: `verdict`, `supplied`, the allocation helpers
-(`transport_alloc_failures`, `transport_alloc_verdict`, `recorded_memerr`),
-`baseline_filename` and `history_comparison`. Acceptance: each helper has a
-test that fails under a mutation of the code it covers, including a failed
-read, which must fail a check rather than make it not applicable.
-
-### Version cost
-
-Not breaking under `EN-06.1`: the driver is a tool, not an installed
-interface.
-
-### Affected repositories
-
-emb-http.
+`tests/bench/test_bench.py` tests the driver's verdicts and baseline selection.
 
 ## FW-5 — Figures an adapter may leave absent or unmeasured
 

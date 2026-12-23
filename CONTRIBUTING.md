@@ -4,6 +4,9 @@ Read the [pinned engineering standard](infra/standard/README.md), whose `EN-` ID
 describe the common requirements. `python3 dev.py check` runs every gate that
 applies (`py -3 dev.py check` on Windows). Run it against the final change and
 report what it printed; an unavailable check is not a pass (EN-01.8).
+The Python tests of the bench driver are not one of its gates. CI runs them, and
+locally they run after `python3 dev.py toolchain install --profile tests`:
+`python3 dev.py toolchain run pytest -W error`.
 
 Initialise pinned dependencies with `git submodule update --init --recursive`.
 Develop on a branch and open a pull request; fork first if you lack write

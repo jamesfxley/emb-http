@@ -1,0 +1,7 @@
+# The configuration of the Python tests. The repository is a C++ library and
+# this file declares no Python package.
+[tool.pytest]
+minversion = "9.0"
+testpaths = ["tests"]
+strict = true
+filterwarnings = ["error"]
