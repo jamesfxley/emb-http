@@ -178,8 +178,9 @@ struct HttpResponse {
     enum class BodyResult : std::uint8_t {
         /// The body was copied and its Content-Type set.
         SET,
-        /// The body was copied; the Content-Type did not fit the header value
-        /// cap and was not set, so a client may interpret the body differently.
+        /// The body was copied. The Content-Type did not fit a header cap or
+        /// the header table and was not set, so a client may interpret the body
+        /// differently.
         CONTENT_TYPE_DROPPED,
         /// The body exceeded MAX_COPIED_BODY: nothing was copied, and the
         /// service answers a fixed 500 instead (BR-14).

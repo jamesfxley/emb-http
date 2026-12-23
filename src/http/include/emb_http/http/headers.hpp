@@ -143,7 +143,7 @@ class HttpHeaders {
 
     /// Store a new header, or return false without changes when any cap is
     /// exceeded (BR-7).
-    bool emplace(std::string_view name, std::string_view value) {
+    [[nodiscard]] bool emplace(std::string_view name, std::string_view value) {
         if (size_ >= INLINE_CAPACITY || name.size() > MAX_HEADER_NAME ||
             value.size() > MAX_HEADER_VALUE) {
             return false;

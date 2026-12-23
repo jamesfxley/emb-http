@@ -463,8 +463,8 @@ class MyTransport
 
  public:
     [[nodiscard]] bool listen(std::uint16_t port) override;
-    [[nodiscard]] std::size_t send(ConnectionId client,
-                     std::span<const std::uint8_t> data) override;
+    [[nodiscard]] std::size_t send(
+        ConnectionId client, std::span<const std::uint8_t> data) override;
     void consume(ConnectionId client, std::size_t bytes) override;
     void close_server() override;
 };

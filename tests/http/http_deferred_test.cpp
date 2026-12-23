@@ -464,12 +464,19 @@ TEST(DeferredTest, SynchronousRequestIsServedWhileEveryDeferralIsHeld) {
 }
 
 TEST(DeferredTest, SynchronousHandlersDoNotAccumulateDeferrals) {
+    constexpr std::uint32_t REQUESTS = 50;
     DeferHarness fixture;
+    // The default request cap would close the connection part way.
+    HttpService::KeepAliveConfig config;
+    config.max_requests_per_connection = REQUESTS + 1;
+    fixture.harness.service->set_keep_alive_config(config);
     const ConnectionId id = fixture.harness.connect();
     // A missing synchronous release exhausts the pool before this loop ends.
-    for (int i = 0; i < 50; ++i) {
+    std::size_t answered = 0;
+    for (std::uint32_t i = 0; i < REQUESTS; ++i) {
         const std::string sent = fixture.harness.round_trip(id, GET_NOW);
-        ASSERT_NE(sent.find("200 OK"), std::string::npos) << sent;
+        ASSERT_NE(sent.find("200 OK", answered), std::string::npos) << sent;
+        answered = sent.size();
     }
     EXPECT_EQ(fixture.harness.service->pending_responses(), 0U);
     const auto& stats = fixture.harness.service->statistics();

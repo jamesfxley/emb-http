@@ -125,8 +125,7 @@ FakeTcpTransport::ConnectionId FakeTcpTransport::connect() {
     if (sim == nullptr) {
         // acquire() just issued this id; the check keeps -O2 null-dereference
         // diagnostics quiet without a suppression.
-        // Not reached: the id was issued above, so the release cannot fail.
-        static_cast<void>(clients_.release(id));
+        // An id that names no slot leaves none to release.
         return ConnectionId{};
     }
     *sim = detail::ClientSim{};

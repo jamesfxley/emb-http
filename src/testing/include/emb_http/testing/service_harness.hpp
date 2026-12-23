@@ -71,12 +71,14 @@ struct ServiceHarness {
     }
 
     /// Deliver a request, drain the response, and return everything written to
-    /// this connection so far.
+    /// this connection so far. Abort if the receive window or a closed
+    /// connection cuts the request short: the text would then hold only the
+    /// answers to earlier requests.
     [[nodiscard]] std::string round_trip(ITcpTransport::ConnectionId id,
                                          std::string_view request) const {
-        // A request the window or a closed connection cuts short shows in the
-        // response the caller reads, so the count adds nothing.
-        static_cast<void>(wire->deliver_text(id, request));
+        if (wire->deliver_text(id, request) != request.size()) {
+            std::abort();
+        }
         flush(id);
         return wire->sent_text(id);
     }
