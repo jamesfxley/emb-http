@@ -8,11 +8,12 @@ the numbering are deliberate.
 This specification defines the architecture, boundary-safety, timeout,
 protocol-conformance and observability requirements for the emb-http portable
 HTTP/1.1 server core. Every requirement has an ID
-(`AR`/`PR`/`RR`/`BR`/`TR`/`NR`/`OR`) and is mapped to host tests or bench cases
-in the traceability matrix (§12).
+(`AR`/`PR`/`RR`/`BR`/`TR`/`NR`/`OR`) and is mapped to host tests, build checks
+or bench cases in the traceability matrix (§12).
 [architecture.md](architecture.md) describes the implementation. A requirement
-that names a network stack or a hardware target belongs to the transport
-adapter that has that stack or target. This specification defines what each
+that names a network stack, or behaviour on a hardware target, belongs to the
+transport adapter that has that stack or target; AR-15 names a core as a build
+target only. This specification defines what each
 measured figure is and which bench case measures it (§5, §6, §11). The bench
 fixes, for every adapter, the 99 % share and the 1 ms budget of receive
 processing (PR-2) and the 99 % share and the 500 µs budget of lock holds
@@ -392,7 +393,8 @@ Evidence is host tests, named by their CTest target: `emb_http_http_tests`,
 `emb_http_tcp_tests`, `emb_http_util_tests`, `emb_http_testing_tests`,
 `emb_http_bench_tests`, the
 `emb_http_parser_fuzz` and `emb_http_service_fuzz` libFuzzer targets and the
-CTest case `emb_http.StackUsage.BoundaryResponsesBuildNoHttpResponse`.
+CTest case `emb_http.StackUsage.BoundaryResponsesBuildNoHttpResponse`. AR-15's
+evidence is the cross build of `tests/firmware/` and the `footprint` gate.
 `emb_http_config_tests`, `emb_http_umbrella_tests` and the `consumer` gate
 cases `default` and `p8-rp2350` run in the same suite and are cited by no row.
 Test IDs `t1` to `t22` are the cases of `tools/bench/bench.py`. This repository

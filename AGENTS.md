@@ -1,8 +1,8 @@
 # emb-http
 
 This repository is the portable C++20 HTTP/1.1 server core that transport
-adapters drive. It builds and tests on a host with no Pico SDK or network
-stack. Its `house.toml` selects the pinned platform and package modes. Read
+adapters drive. It builds and tests on a host, and cross-builds for a
+Cortex-M33, with no Pico SDK or network stack. Its `house.toml` selects the pinned platform and package modes. Read
 README.md, CONTRIBUTING.md and docs/README.md before work.
 
 Done means `python3 dev.py check` passes against the final state and the final
