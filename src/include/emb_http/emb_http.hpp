@@ -26,11 +26,11 @@
 namespace emb_http {
 
 // Semantic version of the library, mirroring project(emb_http VERSION ...).
-/// Major version. Changes when a documented interface breaks.
+/// Major version component.
 inline constexpr int VERSION_MAJOR = 0;
-/// Minor version. Changes when the interface grows compatibly.
-inline constexpr int VERSION_MINOR = 1;
-/// Patch version. Changes when behaviour is corrected within the interface.
-inline constexpr int VERSION_PATCH = 1;
+/// Minor version component.
+inline constexpr int VERSION_MINOR = 2;
+/// Patch version component.
+inline constexpr int VERSION_PATCH = 0;
 
 }  // namespace emb_http
