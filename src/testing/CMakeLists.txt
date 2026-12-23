@@ -11,6 +11,7 @@ target_sources(emb_http_testing PUBLIC
     FILES
         include/emb_http/testing/fake_tcp_transport.hpp
         include/emb_http/testing/service_harness.hpp
+        include/emb_http/testing/detail/client_sim.hpp
 )
 
 target_include_directories(emb_http_testing PUBLIC

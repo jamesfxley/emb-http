@@ -1,6 +1,12 @@
 // SPDX-License-Identifier: MIT
 #pragma once
 
+/// \file transport_base.hpp
+/// Shared slots, deadlines and drain-close lifecycle (AR-4, AR-7, TR-5).
+/// Teardown invalidates the id immediately. Disconnect notification waits
+/// until the outermost callback returns, preserving service state while
+/// callbacks hold references.
+
 #include <array>
 #include <cstddef>
 #include <cstdint>
@@ -11,12 +17,6 @@
 #include "emb_http/tcp/detail/slot_table.hpp"
 #include "emb_http/tcp/detail/timeout_scheduler.hpp"
 #include "emb_http/tcp/tcp_transport.hpp"
-
-/// \file transport_base.hpp
-/// Shared slots, deadlines and drain-close lifecycle (AR-4, AR-7, TR-5).
-/// Teardown invalidates the id immediately. Disconnect notification waits
-/// until the outermost callback returns, preserving service state while
-/// callbacks hold references.
 
 namespace emb_http::tcp {
 
@@ -249,7 +249,7 @@ class TransportBase : public ITcpTransport {
    private:
     /// Report disconnect now or queue it until callback return.
     /// The queue holds two teardowns per slot within a scope. Overflow aborts
-    /// to prevent re-entry into the sink.
+    /// to prevent re-entry into the sink (AR-17).
     void notify_disconnect(ConnectionId client, DisconnectReason reason) {
         if (callback_depth_ == 0) {
             deliver_disconnect(client, reason);

@@ -1,8 +1,11 @@
 // SPDX-License-Identifier: MIT
+// HttpService over the fake transport: routing, responses, timeouts, limits
+// and counters (AR-17, AR-18, NR-9, OR-1, RR-4).
 #include "emb_http/http/http_service.hpp"
 
 #include <algorithm>
 #include <array>
+#include <csignal>
 #include <cstddef>
 #include <cstdint>
 #include <memory>
@@ -1409,6 +1412,14 @@ TEST(HttpServiceTest, PipelinedRequestBehindCloseIsNotDispatched) {
 
     EXPECT_EQ(dispatched, 1) << "the request behind the close was served";
     EXPECT_FALSE(harness.wire->is_open(id));
+}
+
+// No request could be served without a transport (AR-17).
+TEST(HttpServiceTest, NullTransportAborts) {
+    // A crash on the null pointer is not the contract, so the signal is named.
+    EXPECT_EXIT(
+        { const HttpService service(nullptr); },
+        ::testing::KilledBySignal(SIGABRT), "");
 }
 
 TEST(HttpServiceTest, MismatchedProfileBindingAborts) {

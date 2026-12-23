@@ -1,15 +1,15 @@
 // SPDX-License-Identifier: MIT
 #pragma once
 
+/// \file slot_table.hpp
+/// Fixed slots with generation-checked connection handles (AR-4).
+
 #include <algorithm>
 #include <array>
 #include <cstddef>
 #include <cstdint>
 
 #include "emb_http/tcp/connection_id.hpp"
-
-/// \file slot_table.hpp
-/// Fixed slots with generation-checked connection handles (AR-4).
 
 namespace emb_http::tcp::detail {
 
@@ -53,7 +53,7 @@ class SlotTable {
     }
 
     /// Resolve id to its live slot payload, or nullptr if stale/invalid.
-    Slot* get(ConnectionId id) noexcept {
+    [[nodiscard]] Slot* get(ConnectionId id) noexcept {
         Entry* entry = live_entry(id);
         return entry != nullptr ? &entry->slot : nullptr;
     }
@@ -99,7 +99,9 @@ class SlotTable {
         return active_count_ == Capacity;
     }
 
-    static constexpr std::size_t capacity() noexcept { return Capacity; }
+    [[nodiscard]] static constexpr std::size_t capacity() noexcept {
+        return Capacity;
+    }
 
    private:
     struct Entry {
@@ -109,12 +111,13 @@ class SlotTable {
         bool occupied = false;
     };
 
-    static std::uint16_t next_generation(std::uint16_t gen) noexcept {
+    [[nodiscard]] static std::uint16_t next_generation(
+        std::uint16_t gen) noexcept {
         const auto next = static_cast<std::uint16_t>(gen + 1U);
         return next == 0U ? 1U : next;  // wrap past the reserved 0
     }
 
-    Entry* live_entry(ConnectionId id) noexcept {
+    [[nodiscard]] Entry* live_entry(ConnectionId id) noexcept {
         if (!id.valid() || id.slot() >= Capacity) {
             return nullptr;
         }

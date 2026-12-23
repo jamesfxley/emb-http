@@ -21,6 +21,9 @@ the tree is enabled where `arm-none-eabi-g++` is on `PATH`. `python3 dev.py gate
 footprint` reads the probe image that tree built, against the `[[footprint]]`
 row of `house.toml`.
 `python3 dev.py gate consumer` builds relocated installed consumers.
+`python3 dev.py toolchain run pytest -W error` runs the Python tests of the bench
+driver, which are not a `check` gate; `python3 dev.py toolchain install --profile
+tests` prepares pytest.
 `python3 dev.py format --check` and `python3 dev.py lint` run the tool groups.
 The [House routes](../infra/agents/AGENTS.md) name the pinned guides.
 
@@ -32,8 +35,9 @@ devcontainer starts with `.devcontainer/seccomp.json`, a copy of the profile
 emb-util's devcontainer uses, for that reason. Fuzz targets run bounded inputs
 through CTest.
 
-CI runs a Debug `build` job with AddressSanitizer and a Release one with
-ThreadSanitizer for each profile.
+CI runs the Python tests in the `check_standards` job. It runs a Debug `build`
+job with AddressSanitizer and a Release one with ThreadSanitizer for each
+profile.
 
 ## Layout
 
@@ -46,7 +50,8 @@ ThreadSanitizer for each profile.
 - `src/testing/` holds `FakeTcpTransport` for host tests of the HTTP layer.
 - `src/bench/` holds the benchmark routes and the `Platform` interface that an
   adapter implements (AR-14). `tools/bench/bench.py` is the driver; it needs
-  an adapter serving the routes, so no gate here runs it.
+  an adapter serving the routes, so no gate here runs it against a target.
+  `tests/bench/test_bench.py` tests its verdicts and baseline selection.
 - `tests/bench/` tests the routes over the fake transport and a fake platform.
 - `tests/firmware/` holds the two cross probes. Nothing runs them: they exist so
   that the linker resolves what the library reaches (AR-15).
@@ -82,8 +87,6 @@ rules. The [House routes](../infra/agents/AGENTS.md) name the guides.
   the profile's sizes with `static_assert`, so the layers cannot drift.
 - `BodyMode::STATIC_VIEW` must not be renamed `STATIC`: embedded platform
   headers define that macro, and a host build would not catch the clash.
-- Changes land as squash commits, with the title and body taken from the pull
-  request.
 - `ParseResult` keeps HTTP status codes as its error values. Zero is
   `INCOMPLETE`, so `is_error()` compares against `FIRST_ERROR_STATUS`.
   The service must send the encoded status. The [error model](architecture.md#errors)

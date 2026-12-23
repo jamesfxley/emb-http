@@ -1,4 +1,7 @@
 // SPDX-License-Identifier: MIT
+// Header storage: case-insensitive names, combined repeats and refused
+// overflow (BR-7, NR-10).
+#include <cstddef>
 #include <string>
 
 #include <gtest/gtest.h>
@@ -70,6 +73,20 @@ TEST(HttpHeadersTest, RejectsOverlongNameOrValueWithoutStoringAnything) {
 
     EXPECT_FALSE(headers.add(long_name, "v"));
     EXPECT_EQ(headers.size(), 0U);
+}
+
+TEST(HttpHeadersTest, RejectsAHeaderBeyondTheTableCap) {
+    // A full table refuses a new name and still replaces a stored one (BR-7,
+    // AR-17).
+    HTTPHeaders headers;
+    for (std::size_t i = 0; i < HTTPHeaders::MAX_HEADERS; ++i) {
+        ASSERT_TRUE(headers.set("N" + std::to_string(i), "v"));
+    }
+    EXPECT_FALSE(headers.set("Extra", "v"));
+    EXPECT_FALSE(headers.add("Extra", "v"));
+    EXPECT_FALSE(headers.has("Extra"));
+    EXPECT_TRUE(headers.set("N0", "w"));
+    EXPECT_EQ(headers.size(), HTTPHeaders::MAX_HEADERS);
 }
 
 TEST(HttpHeadersTest, RejectedOverwriteLeavesTheStoredValueIntact) {

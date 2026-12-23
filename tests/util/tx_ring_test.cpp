@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: MIT
+// TxRing credit, in-flight bytes and wrap-around (AR-5).
 #include "emb_http/util/tx_ring.hpp"
 
 #include <algorithm>

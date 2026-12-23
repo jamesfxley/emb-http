@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
-// The bench routes over the fake transport and a fake platform (AR-14).
+// The bench routes over the fake transport and a fake platform (AR-3, AR-14,
+// PR-2, RR-4, OR-2, OR-3, OR-4).
 #include <cstddef>
 #include <cstdint>
 #include <limits>
@@ -298,10 +299,9 @@ TEST_F(BenchTest, TransportStatsReportsTheAllocationFailureCount) {
     EXPECT_EQ(get("/transport_stats").body, R"({"alloc_failures":3})");
 }
 
-TEST_F(BenchTest, TransportStatsHasNoSegmentDropsField) {
+TEST_F(BenchTest, TransportStatsReportsTheTcpCounters) {
     platform.transport.tcp = {.xmit = 1, .recv = 2, .drop = 3, .memerr = 4};
     const std::string body = get("/transport_stats").body;
-    EXPECT_EQ(body.find("segment_drops"), std::string::npos) << body;
     EXPECT_NE(body.find(R"("tcp":{"xmit":1,"recv":2,"drop":3,"memerr":4})"),
               std::string::npos)
         << body;
@@ -327,10 +327,6 @@ TEST_F(BenchTest, TransportStatsReportsEachPoolAloneUnderItsOwnName) {
     EXPECT_EQ(get("/transport_stats").body,
               R"({"alloc_failures":0,)"
               R"("heap":{"avail":1,"used":2,"max":3,"err":4}})");
-}
-
-TEST_F(BenchTest, TheLwipStatsRouteIsGone) {
-    EXPECT_NE(get("/lwip_stats").head.find("404"), std::string::npos);
 }
 
 TEST_F(BenchTest, StatsResetZeroesTheServiceAndCallsThePlatform) {

@@ -1,6 +1,9 @@
 // SPDX-License-Identifier: MIT
 #pragma once
 
+/// \file route_table.hpp
+/// RouteTable, which maps a method and a URI to a handler (NR-8).
+
 #include <algorithm>
 #include <cstddef>
 #include <span>
@@ -22,14 +25,14 @@ class RouteTable {
    public:
     /// Usable method-token capacity in characters, also bounding Allow
     /// (BR-2).
-    static constexpr size_t METHOD_CAPACITY = 16U;
+    static constexpr std::size_t METHOD_CAPACITY = 16U;
 
    private:
-    static constexpr size_t URI_CAPACITY = 128U;
+    static constexpr std::size_t URI_CAPACITY = 128U;
 
     struct Route {
         emb_util::FixedString<METHOD_CAPACITY + 1> method;
-        emb_util::FixedString<URI_CAPACITY> uri_pattern;
+        emb_util::FixedString<URI_CAPACITY + 1> uri_pattern;
         RequestHandler handler;
     };
 
@@ -114,14 +117,14 @@ class RouteTable {
     }
 
    private:
-    static bool matches_method(std::string_view pattern_method,
-                               std::string_view request_method) {
+    [[nodiscard]] static bool matches_method(std::string_view pattern_method,
+                                             std::string_view request_method) {
         return pattern_method == "*" ||
                detail::iequals(pattern_method, request_method);
     }
 
-    static bool matches_wildcard_uri(std::string_view pattern,
-                                     std::string_view uri) {
+    [[nodiscard]] static bool matches_wildcard_uri(std::string_view pattern,
+                                                   std::string_view uri) {
         if (!pattern.ends_with("*")) {
             return pattern == uri;
         }

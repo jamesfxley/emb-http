@@ -1,22 +1,24 @@
 // SPDX-License-Identifier: MIT
 #pragma once
 
+/// \file timeout_scheduler.hpp
+/// Per-slot deadlines with wrap-safe millisecond arithmetic (AR-7).
+
 #include <array>
 #include <cstddef>
 #include <cstdint>
 #include <optional>
 
-/// \file timeout_scheduler.hpp
-/// Per-slot deadlines with wrap-safe millisecond arithmetic (AR-7).
-
 namespace emb_http::tcp::detail {
 
 /// True when now reaches deadline across 32-bit millisecond wrap.
 /// Requires the two times to be less than 2^31 ms (about 24.8 days) apart.
-inline bool time_reached(std::uint32_t now, std::uint32_t deadline) noexcept {
+[[nodiscard]] inline bool time_reached(std::uint32_t now,
+                                       std::uint32_t deadline) noexcept {
     return static_cast<std::int32_t>(now - deadline) >= 0;
 }
 
+/// One optional deadline for each slot (AR-7).
 template <std::size_t Capacity>
 class TimeoutScheduler {
    public:

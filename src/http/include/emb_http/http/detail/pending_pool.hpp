@@ -1,19 +1,20 @@
 // SPDX-License-Identifier: MIT
 #pragma once
 
+/// \file pending_pool.hpp
+/// Stable response entries lent for one dispatch or completion (AR-9, BR-12).
+/// HTTPHeaders is too large for the callback stack. FlatMap keeps lent
+/// entries stationary across unrelated releases.
+
 #include <cstddef>
 
 #include "emb_http/http/message.hpp"
 #include "emb_http/tcp/connection_id.hpp"
 #include "emb_util/containers/flat_map.hpp"
 
-/// \file pending_pool.hpp
-/// Stable response entries lent for one dispatch or completion (AR-9, BR-12).
-/// HTTPHeaders is too large for the callback stack. FlatMap keeps lent
-/// entries stationary across unrelated releases.
-
 namespace emb_http::detail {
 
+/// A fixed pool of response entries, keyed by connection (BR-12).
 template <std::size_t Capacity>
 class PendingPool {
    public:

@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: MIT
 #pragma once
 
-#include <cstddef>
-#include <cstdint>
-
 /// \file connection_id.hpp
 /// Host-safe packed connection handles with generation checks.
+
+#include <cstddef>
+#include <cstdint>
 
 namespace emb_http::tcp {
 
@@ -27,9 +27,9 @@ class ConnectionId {
 
     /// Pack a slot, generation and optional tag. Releasing a slot changes its
     /// generation.
-    static constexpr ConnectionId make(std::uint8_t slot,
-                                       std::uint16_t generation,
-                                       std::uint8_t tag = 0) noexcept {
+    [[nodiscard]] static constexpr ConnectionId make(
+        std::uint8_t slot, std::uint16_t generation,
+        std::uint8_t tag = 0) noexcept {
         return ConnectionId(
             static_cast<std::uint32_t>(slot) |
             (static_cast<std::uint32_t>(generation) << GEN_SHIFT) |
@@ -38,7 +38,8 @@ class ConnectionId {
 
     /// Rebuild a packed id without validation. A nonzero value need not name
     /// a live slot.
-    static constexpr ConnectionId from_raw(std::uint32_t raw) noexcept {
+    [[nodiscard]] static constexpr ConnectionId from_raw(
+        std::uint32_t raw) noexcept {
         return ConnectionId(raw);
     }
 

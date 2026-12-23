@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: MIT
+// Route lookup by method and URI, with wildcards (NR-8).
 #include <string>
 #include <string_view>
 
@@ -167,4 +168,19 @@ TEST(RouteTableTest, StoresAMethodOfExactlyMethodCapacityCharacters) {
                                       return Disposition::COMPLETE;
                                   }));
     EXPECT_EQ(routes.find_route(too_long, "/too-long"), nullptr);
+}
+
+TEST(RouteTableTest, RejectsAnOverlongPattern) {
+    // A truncated pattern could route another URI (AR-17). The table stores
+    // patterns of up to 128 characters.
+    RouteTable routes;
+    const auto handler = [](const HTTPRequestView&, HTTPResponse&) {
+        return Disposition::COMPLETE;
+    };
+    const std::string longest = "/" + std::string(127, 'u');
+
+    EXPECT_TRUE(routes.add_route("GET", longest, handler));
+    EXPECT_NE(routes.find_route("GET", longest), nullptr);
+    EXPECT_FALSE(routes.add_route("GET", longest + "u", handler));
+    EXPECT_EQ(routes.find_route("GET", longest + "u"), nullptr);
 }

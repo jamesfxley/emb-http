@@ -1,7 +1,10 @@
 // SPDX-License-Identifier: MIT
+// FakeTcpTransport keeps the transport contract that the service tests rely
+// on (AR-6, AR-17).
 #include "emb_http/testing/fake_tcp_transport.hpp"
 
 #include <array>
+#include <csignal>
 #include <cstddef>
 #include <cstdint>
 #include <numeric>
@@ -12,6 +15,7 @@
 
 #include <gtest/gtest.h>
 
+#include "emb_http/config/sizing.hpp"
 #include "emb_http/tcp/tcp_transport.hpp"
 
 using emb_http::DisconnectReason;
@@ -332,6 +336,23 @@ TEST(FakeTcpTransportTest, ReentrantFlushDeliversEachDisconnectExactlyOnce) {
     transport.reset_peer(first);
 
     EXPECT_EQ(delivered, 2U);
+}
+
+// Within a callback, TransportBase queues up to twice as many teardowns as it
+// has slots (AR-17).
+TEST(FakeTcpTransportTest, TeardownQueueOverflowAborts) {
+    FakeTcpTransport transport;
+    const ConnectionId first = transport.connect();
+    transport.set_on_receive([&](ConnectionId, std::span<const std::uint8_t>) {
+        for (std::size_t i = 0; i <= 2 * emb_http::MAX_CONNECTIONS; ++i) {
+            transport.reset_peer(transport.connect());
+        }
+    });
+
+    // A checked standard library also aborts on an out-of-range index, but it
+    // prints a message first.
+    EXPECT_EXIT(transport.deliver_text(first, "x"),
+                ::testing::KilledBySignal(SIGABRT), "^$");
 }
 
 TEST(FakeTcpTransportTest, IsOpenDistinguishesFullRingFromDeadConnection) {

@@ -31,9 +31,9 @@ This guide describes the implementation. Requirement tags refer to the
 
 `src/config/` owns slot counts, buffer sizes, header caps and parser limits.
 Targets inherit its profile definitions so consumers and the library share a
-layout. `HttpService` aborts on a caller/library layout mismatch. A transport
-adapter binds its network stack's window and buffer options to these sizes at
-compile time.
+layout, which `HttpService` checks at construction (AR-18). A transport adapter
+binds its network stack's window and buffer options to these sizes at compile
+time.
 
 The core has no network-stack dependency. Host tests exercise parsing,
 backpressure, timeouts and errors through `FakeTcpTransport`. A transport
@@ -111,7 +111,7 @@ state records where output resumes after backpressure (AR-5):
 3. The body streams from whichever source the handler chose:
    `STATIC_VIEW` (a view over caller memory, copied only into the TX ring,
    declared as a `StaticBody`
-   so a request view cannot be handed to it -- AR-11), `GENERATOR` (a pure
+   so a request view cannot be handed to it — AR-11), `GENERATOR` (a pure
    function of byte offset, pulled 512 B at a time into stack scratch), or
    `BUFFERED` (the slot's copied body, held until sent; see Allocation).
 
@@ -143,7 +143,7 @@ phase:
 | Idle (keep-alive) | TR-3 idle | 15 s | Reclaims idle slots |
 | Sending | TR-4 write stall | 10 s | Slow-reader bound, re-armed on ACK progress |
 | Draining a close | TR-5 drain linger | 2 s | Armed by the transport itself in `close_client()` |
-| Awaiting a deferred handler | TR-6 handler | 10 s | Bounds a handler that returns `PENDING` and never resolves (AR-9); expiry tears the connection down rather than synthesizing a response |
+| Awaiting a deferred handler | TR-6 handler | 10 s | Bounds a handler that returns `PENDING` and never resolves (AR-9); expiry tears the connection down rather than synthesising a response |
 
 ## Boundary behaviour
 
@@ -158,19 +158,11 @@ small policies to reach each boundary.
 
 ## Errors
 
-Caller errors use return values; peer errors use statistics.
-
-`feed()` returns `ParseResult`. Its error values are the HTTP status the
-service must send. `set_body()` returns `BodyResult`. Single-cause failures
-return `bool`: bind failure, an overlong route or full header storage.
-Distinct causes with different recovery belong in the return type.
-
-`respond()` returns false for expired, reset, stopped, superseded, duplicate
-or invalid requests (AR-4). All mean the caller has nothing to retry, so
-separate error values would not change recovery.
-
-A rejected connection, malformed request or timeout often has no caller to
-return through. `statistics()` reports these events (OR-1).
+AR-17 states the error contract. Distinct causes that call for different
+recovery belong in the return type. `respond()` gives one false value for an
+expired, reset, stopped, superseded, duplicate or invalid request (AR-4):
+the caller has nothing to retry in any of them. A null filler is also refused,
+and leaves the request pending.
 
 Content-Type setters report header-capacity failure to the handler, since a
 client can interpret an untyped body differently. Static and generator setters
@@ -239,7 +231,7 @@ increasing value storage also increases accepted line length.
 | HTTP service (backpressure, keep-alive, timeouts, errors) | `emb_http_http_tests` against `FakeTcpTransport` |
 | Test double | `emb_http_testing_tests` |
 | Sizing profile | `emb_http_config_tests` |
-| Umbrella header | `emb_http_umbrella_tests` |
+| Umbrella header | `emb_http_core_tests` |
 | Boundary-response stack frames | CTest `emb_http.StackUsage.BoundaryResponsesBuildNoHttpResponse` (AR-13) |
 | Installed package | the `consumer` gate cases `default` and `p8-rp2350` |
 

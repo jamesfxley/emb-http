@@ -1,45 +1,46 @@
 // SPDX-License-Identifier: MIT
 #pragma once
 
+/// \file tcp_transport.hpp
+/// Transport-neutral connection handles, send credit and receive-window
+/// control (AR-4, AR-5, AR-6).
+
 #include <cstddef>
 #include <cstdint>
 #include <span>
 
 #include "emb_http/tcp/connection_id.hpp"
 
-/// \file tcp_transport.hpp
-/// Transport-neutral connection handles, send credit and receive-window
-/// control (AR-4, AR-5, AR-6).
-
 namespace emb_http {
 
 /// Disconnect reasons reported to the HTTP counters (OR-1).
 enum class DisconnectReason : std::uint8_t {
-    PEER_CLOSED,      // peer sent FIN
-    PEER_RESET,       // peer sent RST
-    ABORTED,          // local abort (error path / tcp_abort)
-    TIMEOUT_HEADER,   // TR-1: request head not completed in time
-    TIMEOUT_BODY,     // TR-2: no body progress
-    TIMEOUT_IDLE,     // TR-3: keep-alive idle expired
-    TIMEOUT_WRITE,    // TR-4: response stalled with no ACK progress
-    TIMEOUT_DRAIN,    // TR-5: drain-close linger expired (peer never acked)
-    TIMEOUT_HANDLER,  // TR-6: handler deferred and never resolved
-    SERVER_CLOSED,    // close_server()/close_client() initiated locally
+    PEER_CLOSED,      ///< The peer sent FIN.
+    PEER_RESET,       ///< The peer sent RST.
+    ABORTED,          ///< Local abort, on an error path.
+    TIMEOUT_HEADER,   ///< TR-1: request head not completed in time.
+    TIMEOUT_BODY,     ///< TR-2: no body progress.
+    TIMEOUT_IDLE,     ///< TR-3: keep-alive idle expired.
+    TIMEOUT_WRITE,    ///< TR-4: response stalled with no ACK progress.
+    TIMEOUT_DRAIN,    ///< TR-5: drain-close linger expired without an ACK.
+    TIMEOUT_HANDLER,  ///< TR-6: handler deferred and never resolved.
+    SERVER_CLOSED,    ///< Closed locally by close_server() or close_client().
 };
 
 /// The single armed connection deadline. Only the transport arms DRAIN,
 /// inside close_client() (TR-1..TR-6).
 enum class TimeoutKind : std::uint8_t {
-    HEADER,   // TR-1
-    BODY,     // TR-2
-    IDLE,     // TR-3
-    WRITE,    // TR-4
-    DRAIN,    // TR-5, transport-internal
-    HANDLER,  // TR-6, deferred handler awaiting respond()
+    HEADER,   ///< TR-1: the request head.
+    BODY,     ///< TR-2: body progress.
+    IDLE,     ///< TR-3: keep-alive idle.
+    WRITE,    ///< TR-4: write progress.
+    DRAIN,    ///< TR-5: drain-close linger, armed by the transport itself.
+    HANDLER,  ///< TR-6: a deferred handler awaiting respond().
 };
 
 /// Map timeout kinds to disconnect reasons. A missing kind fails compilation.
-inline DisconnectReason timeout_reason(TimeoutKind kind) noexcept {
+[[nodiscard]] inline DisconnectReason timeout_reason(
+    TimeoutKind kind) noexcept {
     switch (kind) {
         case TimeoutKind::HEADER:
             return DisconnectReason::TIMEOUT_HEADER;
@@ -189,30 +190,5 @@ class ITcpTransport {
     /// release across early returns.
     virtual void unlock_completions() {}
 };
-
-namespace detail {
-
-/// Scope-bound completion lock, released even on an early return (AR-9).
-class CompletionLock {
-   public:
-    /// Take `transport`'s completion lock for the lifetime of this object. The
-    /// transport must outlive the lock.
-    explicit CompletionLock(ITcpTransport& transport) noexcept
-        : transport_(&transport) {
-        transport_->lock_completions();
-    }
-
-    ~CompletionLock() { transport_->unlock_completions(); }
-
-    CompletionLock(const CompletionLock&) = delete;
-    CompletionLock& operator=(const CompletionLock&) = delete;
-    CompletionLock(CompletionLock&&) = delete;
-    CompletionLock& operator=(CompletionLock&&) = delete;
-
-   private:
-    ITcpTransport* transport_;
-};
-
-}  // namespace detail
 
 }  // namespace emb_http

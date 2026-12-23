@@ -1,5 +1,10 @@
-# Repository fields override the included House defaults. Run doxygen
-# docs/Doxyfile to write docs/api/html/index.html.
+# Doxygen configuration for the emb-http API reference.
+#
+# infra/config/Doxyfile.base holds everything that does not vary. Only the
+# three fields below differ between repositories. Doxygen applies assignments in
+# order, so these override the include.
+#
+#   doxygen docs/Doxyfile      (output: docs/api/html/index.html, gitignored)
 
 @INCLUDE_PATH = infra/config
 @INCLUDE      = Doxyfile.base

@@ -1,7 +1,10 @@
 # Future work
 
-Work deliberately not done, one entry per deferral, in the form `EN-03.7`
-defines.
+Each deferral has one entry in the form `EN-03.7` defines.
+
+## FW-1 — Dropped
+
+No deferral of this repository has this number.
 
 ## FW-2 — Handler execution off the transport's context
 
@@ -40,7 +43,8 @@ at init, because that retires a specified guarantee (AR-1).
 
 ### Affected repositories
 
-emb-http and every transport adapter.
+emb-http and every transport adapter; `pico-http:FW-2` is the partner
+entry.
 
 ## FW-3 — Server-side TLS
 
@@ -72,37 +76,12 @@ written. The resource budgets are replaced rather than extended.
 
 ### Affected repositories
 
-emb-http and every transport adapter.
+emb-http and every transport adapter; `pico-http:FW-3` is the partner
+entry.
 
-## FW-4 — Automated tests of the bench driver
+## FW-4 — Built
 
-### What is absent
-
-`tools/bench/bench.py` has no automated tests.
-
-### Why it is not built
-
-This repository has no Python test gate, and a runner added for one file would
-be machinery the repository's gates do not run. The driver's verdicts are
-exercised only when an adapter runs it against a target.
-
-### What would have to be true to build it
-
-The repository gains a Python test gate. The first targets are the pure
-helpers: `verdict`, `supplied`, the allocation helpers
-(`transport_alloc_failures`, `transport_alloc_verdict`, `recorded_memerr`),
-`baseline_filename` and `history_comparison`. Acceptance: each helper has a
-test that fails under a mutation of the code it covers, including a failed
-read, which must fail a check rather than make it not applicable.
-
-### Version cost
-
-Not breaking under `EN-06.1`: the driver is a tool, not an installed
-interface.
-
-### Affected repositories
-
-emb-http.
+`tests/bench/test_bench.py` tests the driver's verdicts and baseline selection.
 
 ## FW-5 — Figures an adapter may leave absent or unmeasured
 
@@ -139,16 +118,16 @@ May be absent (not applicable):
   single definition of free heap that every allocator can report.
 - `transport_connection_capacity` (`/info`): lwIP bounds connections with a
   fixed pool of protocol control blocks. A socket transport may have no such
-  fixed table, and what bounds its connections is unconfirmed. Closing it: a definition of the capacity that means the same
-  on each transport.
+  fixed table, and what bounds its connections is unconfirmed. Closing it: a
+  definition of the capacity that means the same on each transport.
 
 May be not measured (the check records not measured, never a pass):
 
-- Post-init heap growth under a sanitizer (AR-1; t7, t15, t18, t21): a
-  sanitizer replaces the allocator whose figure the adapter reads, so the
+- Post-init heap growth under a sanitiser (AR-1; t7, t15, t18, t21): a
+  sanitiser replaces the allocator whose figure the adapter reads, so the
   adapter has no growth figure to report. Closing it: a
-  growth measure that a sanitized build can report, or a run of the case in a
-  build without the sanitizer.
+  growth measure that a sanitised build can report, or a run of the case in a
+  build without the sanitiser.
 - Lock hold in a build that does not sample it (AR-3; t5): pico-http compiles
   its sampler out of a release build, and such a build reports zero samples.
   Closing it: a sampler that every build keeps, or a rule that the case runs

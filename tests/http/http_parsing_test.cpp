@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: MIT
+// The text helpers and the keep-alive decision (NR-2).
 #include <gtest/gtest.h>
 
 #include "emb_http/http/detail/keep_alive.hpp"

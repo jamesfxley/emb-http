@@ -17,6 +17,7 @@ import datetime
 import json
 import logging
 import math
+import re
 import socket
 import statistics
 import struct
@@ -41,7 +42,7 @@ DEFAULT_TESTS = ["t1", "t2", "t3", "t4", "t5", "t6", "t8",
 # required figure that is absent or unreadable fails the check (AR-14).
 NOT_APPLICABLE = "not applicable"
 # A check on a required figure that the build cannot measure, such as heap
-# growth under a sanitizer or lock hold in a build that does not sample,
+# growth under a sanitiser or lock hold in a build that does not sample,
 # reports this. It is never a pass and never a failure; the case's other checks
 # decide (AR-14).
 NOT_MEASURED = "not measured"
@@ -1020,7 +1021,7 @@ def t7_soak(cfg):
     # (RR-4, AR-1).
     bound = copied_body_heap_bound(cfg)
     # Post-init growth is required of every adapter (AR-1). A build whose
-    # allocator cannot report it, such as one under a sanitizer, says so, and
+    # allocator cannot report it, such as one under a sanitiser, says so, and
     # the bound is then not measured; the case's other checks decide.
     growth = heap_growth(end_stats)
     heap_ok = within_heap_bound(growth, bound)
@@ -1824,7 +1825,7 @@ def t15_footprint(cfg):
     stats = _safe_stats(cfg)
     # Post-init growth is required of every adapter (AR-1); an unreadable
     # /stats or a missing field fails. A build whose allocator cannot report
-    # it, such as one under a sanitizer, leaves the case not measured: it has
+    # it, such as one under a sanitiser, leaves the case not measured: it has
     # no other check, so it neither passes nor fails.
     growth = heap_growth(stats)
     if is_not_measured(growth):
@@ -2881,27 +2882,61 @@ def run_conditions(info):
     return conditions
 
 
-def baseline_filename(info):
-    """Name the baseline file for a run: board, profile and, for Debug, -debug-t5.
+def baseline_name_parts(info):
+    """Return what a run's baseline name holds before and after the release.
 
-    The board and profile lose their separators, so board "pico2_w" with
-    profile "p8-rp2350" is "pico2w-p8rp2350.json".
+    A baseline is <board>-v<major>.<minor>-<profile>[-<variant>].json. The
+    board and profile are the /info values unchanged. The variant is debug for
+    a Debug build, and there is none otherwise.
     """
-    board = str(info.get("board", "board")).replace("_", "").replace("-", "")
-    profile = str(info.get("profile", "default")).replace("-", "")
-    suffix = "-debug-t5" if info.get("build_type") == "Debug" else ""
-    return f"{board}-{profile}{suffix}.json"
+    variant = "-debug" if info.get("build_type") == "Debug" else ""
+    return f"{info.get('board')}-v", f"-{info.get('profile')}{variant}.json"
+
+
+def newest_baseline(names, info):
+    """Return the name of the newest release that matches the run, or None.
+
+    The whole name must match, with the reported values taken literally, so
+    another board, profile or variant is never taken. Major and minor compare
+    as numbers.
+    """
+    head, tail = baseline_name_parts(info)
+    pattern = re.compile(
+        re.escape(head) + r"([0-9]+)\.([0-9]+)" + re.escape(tail))
+    matches = [((int(match[1]), int(match[2])), name)
+               for name in names if (match := pattern.fullmatch(name))]
+    return max(matches)[1] if matches else None
+
+
+def select_baseline(info, baseline_dir):
+    """Return the file to compare a run with, or None and the reason."""
+    if baseline_dir is None:
+        return None, "no --baseline-dir given"
+    if not all(isinstance(info.get(key), str) for key in ("board", "profile")):
+        return None, "/info reports no board or profile"
+    head, tail = baseline_name_parts(info)
+    expected = f"{head}<major>.<minor>{tail}"
+    try:
+        names = [entry.name for entry in Path(baseline_dir).iterdir()]
+    except OSError as error:
+        return None, (
+            f"cannot read {baseline_dir} to look for {expected}: {error}")
+    filename = newest_baseline(names, info)
+    if filename is None:
+        return None, f"no {expected} in {baseline_dir}"
+    return filename, None
 
 
 def history_comparison(results, info, baseline_dir):
     """Record numeric comparisons without a performance verdict (PR-1/PR-9).
 
-    Baselines belong to each adapter. Without a baseline directory there is no
-    comparison.
+    Baselines belong to each adapter. The run is compared with the baseline of
+    the newest release that newest_baseline() matches in the directory. Without
+    a baseline directory there is no comparison.
     """
-    if baseline_dir is None:
-        return {"unavailable": "no --baseline-dir given"}
-    filename = baseline_filename(info)
+    filename, reason = select_baseline(info, baseline_dir)
+    if filename is None:
+        return {"unavailable": reason}
     path = Path(baseline_dir) / filename
     try:
         document = json.loads(path.read_text(encoding="utf-8"))
@@ -2987,8 +3022,11 @@ def read_config(argv):
     parser.add_argument("--output-dir", default="results")
     parser.add_argument("--baseline-dir", default=None,
                         help="directory of the adapter's baseline records "
-                             f"(format_version {FORMAT_VERSION}); without it "
-                             "no history comparison is made")
+                             f"(format_version {FORMAT_VERSION}), named "
+                             "<board>-v<major>.<minor>-<profile>[-debug].json; "
+                             "the run is compared with the newest matching "
+                             "release, and without the option no history "
+                             "comparison is made")
     parser.add_argument("--wait", action="store_true",
                         help="poll /ping until the device is up before starting")
     args = parser.parse_args(argv)

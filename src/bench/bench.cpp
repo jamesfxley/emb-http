@@ -23,8 +23,7 @@
 #include "emb_http/http/message.hpp"
 #include "emb_util/containers/fixed_string.hpp"
 
-/// \file bench.cpp
-/// The benchmark routes and the slot-layout checks (AR-14, AR-1, OR-2..OR-4).
+// The benchmark routes and the slot-layout checks (AR-14, AR-1, OR-2..OR-4).
 
 namespace emb_http::bench {
 
@@ -49,12 +48,13 @@ constexpr std::uint32_t ALPHABET_LENGTH = 26;
 constexpr std::uint32_t MICROSECONDS_PER_MILLISECOND = 1000;
 constexpr std::uint32_t MILLISECONDS_PER_SECOND = 1000;
 
-constexpr std::uint8_t pattern_byte(std::size_t offset) {
+[[nodiscard]] constexpr std::uint8_t pattern_byte(std::size_t offset) {
     return static_cast<std::uint8_t>(
         'A' + static_cast<std::uint8_t>(offset % ALPHABET_LENGTH));
 }
 
-constexpr std::array<std::uint8_t, Bench::BENCH_BODY_MAX> make_bench_body() {
+[[nodiscard]] constexpr std::array<std::uint8_t, Bench::BENCH_BODY_MAX>
+make_bench_body() {
     std::array<std::uint8_t, Bench::BENCH_BODY_MAX> body{};
     for (std::size_t i = 0; i < body.size(); ++i) {
         body.at(i) = pattern_byte(i);
@@ -95,8 +95,9 @@ void fill_heavy_deferred(void* /*ctx*/, HTTPResponse& res) {
 
 // The positive number after prefix, or zero when it is absent, malformed or
 // above max.
-std::uint32_t parse_size(std::string_view uri, std::string_view prefix,
-                         std::uint32_t max) {
+[[nodiscard]] std::uint32_t parse_size(std::string_view uri,
+                                       std::string_view prefix,
+                                       std::uint32_t max) {
     const std::string_view digits = uri.substr(prefix.size());
     std::uint32_t value = 0;
     const auto [end, ec] =
@@ -211,8 +212,8 @@ void handle_bench_buffered(const HTTPRequestView& req, HTTPResponse& res) {
                  OCTET_TYPE);
 }
 
-// The layout figures in the specification (§3.1, §3.4) hold for 4-byte
-// pointers and the default header caps. A build of any other kind skips the
+// The specification's slot-layout figures hold for 4-byte pointers and the
+// default header caps (AR-14). A build of any other kind skips the
 // checks, because its figures differ by design (AR-1).
 namespace layout {
 using ActiveProfile = EMB_HTTP_ACTIVE_PROFILE;

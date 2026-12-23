@@ -1,6 +1,9 @@
 // SPDX-License-Identifier: MIT
 #pragma once
 
+/// \file fake_tcp_transport.hpp
+/// FakeTcpTransport, a simulated wire for host tests.
+
 #include <cstddef>
 #include <cstdint>
 #include <functional>
@@ -14,32 +17,9 @@
 #include "emb_http/config/sizing.hpp"
 #include "emb_http/tcp/tcp_transport.hpp"
 #include "emb_http/tcp/transport_base.hpp"
+#include "emb_http/testing/detail/client_sim.hpp"
 
 namespace emb_http::testing {
-
-namespace detail {
-
-/// Default simulated TX capacity and RX window in bytes. TX is small enough
-/// to exercise backpressure.
-inline constexpr std::size_t DEFAULT_SIM_CAPACITY =
-    2 * ::emb_http::TCP_MSS_BYTES;
-
-/// Simulated peer state for one connection.
-struct ClientSim {
-    /// Bytes accepted by send() but not yet acknowledged by the peer.
-    std::size_t inflight = 0;
-    /// Bytes delivered to the service but not yet consume()d, which is what
-    /// closes the simulated receive window.
-    std::size_t rx_unacked = 0;
-    /// Simulated transmit buffer size; inflight cannot exceed it.
-    std::size_t send_capacity = DEFAULT_SIM_CAPACITY;
-    /// Simulated receive window; rx_unacked cannot exceed it.
-    std::size_t rx_window = DEFAULT_SIM_CAPACITY;
-    /// close_client() was called and the slot is awaiting drain.
-    bool close_pending = false;
-};
-
-}  // namespace detail
 
 /// Host transport with bounded send and receive credit. Shared slots and
 /// teardown come from TransportBase (AR-4).

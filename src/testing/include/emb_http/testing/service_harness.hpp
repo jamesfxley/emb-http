@@ -1,6 +1,9 @@
 // SPDX-License-Identifier: MIT
 #pragma once
 
+/// \file service_harness.hpp
+/// A service and accessible fake transport for host tests.
+
 #include <cassert>
 #include <cstddef>
 #include <cstdint>
@@ -13,9 +16,6 @@
 #include "emb_http/http/http_service.hpp"
 #include "emb_http/tcp/tcp_transport.hpp"
 #include "emb_http/testing/fake_tcp_transport.hpp"
-
-/// \file service_harness.hpp
-/// A service and accessible fake transport for host tests.
 
 namespace emb_http::testing {
 

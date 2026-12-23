@@ -1,13 +1,6 @@
 // SPDX-License-Identifier: MIT
 #include "emb_http/http/http_service.hpp"
 
-#include "emb_http/emb_http.hpp"
-
-// The umbrella version is checked in a compiled unit.
-static_assert(emb_http::VERSION_MAJOR == EMB_HTTP_CMAKE_VERSION_MAJOR);
-static_assert(emb_http::VERSION_MINOR == EMB_HTTP_CMAKE_VERSION_MINOR);
-static_assert(emb_http::VERSION_PATCH == EMB_HTTP_CMAKE_VERSION_PATCH);
-
 #include <algorithm>
 #include <array>
 #include <cstddef>
@@ -21,6 +14,7 @@ static_assert(emb_http::VERSION_PATCH == EMB_HTTP_CMAKE_VERSION_PATCH);
 #include <utility>
 #include <vector>
 
+#include "emb_http/emb_http.hpp"
 #include "emb_http/http/detail/default_handlers.hpp"
 #include "emb_http/http/detail/keep_alive.hpp"
 #include "emb_http/http/detail/parsing.hpp"
@@ -29,18 +23,21 @@ static_assert(emb_http::VERSION_PATCH == EMB_HTTP_CMAKE_VERSION_PATCH);
 #include "emb_http/http/http_parser.hpp"
 #include "emb_http/http/message.hpp"
 #include "emb_http/http/route_table.hpp"
+#include "emb_http/tcp/detail/completion_lock.hpp"
 #include "emb_http/tcp/tcp_transport.hpp"
 #include "emb_util/bytes/as_bytes.hpp"
 
-/// \file http_service.cpp
-/// Connection state, incremental parsing and response streaming.
+// Connection state, incremental parsing and response streaming.
+
+// The umbrella version is checked in a compiled unit.
+static_assert(emb_http::VERSION_MAJOR == EMB_HTTP_CMAKE_VERSION_MAJOR);
+static_assert(emb_http::VERSION_MINOR == EMB_HTTP_CMAKE_VERSION_MINOR);
+static_assert(emb_http::VERSION_PATCH == EMB_HTTP_CMAKE_VERSION_PATCH);
 
 namespace emb_http {
 namespace {
 
 constexpr std::uint32_t MS_PER_SECOND = 1000U;
-
-constexpr std::string_view HTTP_VERSION_11 = "HTTP/1.1";
 
 // Overflow is recorded so a response head cannot be sent truncated.
 class HeadWriter {
@@ -181,7 +178,7 @@ void put_handler_headers(HeadWriter& head, const HTTPResponse& response,
     }
 }
 
-ErrorInfo error_info(ParseResult error) {
+[[nodiscard]] ErrorInfo error_info(ParseResult error) {
     using S = HttpService::Statistics;
     using R = HTTPResponse;
     switch (error) {
@@ -209,11 +206,15 @@ ErrorInfo error_info(ParseResult error) {
             return {.code = R::STATUS_VERSION_NOT_SUPPORTED,
                     .text = REASON_505,
                     .counter = &S::parse_errors_505};
-        default:
-            return {.code = R::STATUS_BAD_REQUEST,
-                    .text = REASON_400,
-                    .counter = &S::parse_errors_400};
+        case ParseResult::BAD_REQUEST:
+        case ParseResult::INCOMPLETE:
+        case ParseResult::COMPLETE:
+            break;
     }
+    // BAD_REQUEST, and any value that is not an error.
+    return {.code = R::STATUS_BAD_REQUEST,
+            .text = REASON_400,
+            .counter = &S::parse_errors_400};
 }
 
 }  // namespace
@@ -221,11 +222,12 @@ ErrorInfo error_info(ParseResult error) {
 HttpService::HttpService(std::unique_ptr<ITcpTransport> transport,
                          ProfileBinding binding)
     : transport_(std::move(transport)) {
+    // No request could be served without a transport (AR-17).
     if (!transport_) {
         std::abort();
     }
     // The caller and library bindings have to agree before any
-    // layout-dependent access.
+    // layout-dependent access (AR-18).
     if (binding != caller_binding()) {
         std::abort();
     }
@@ -900,14 +902,15 @@ void HttpService::begin_response(Conn& conn, const HTTPRequestView& request,
                                  HTTPResponse& response,
                                  bool close_connection) {
     const std::string_view version =
-        request.version.empty() ? HTTP_VERSION_11 : request.version;
+        request.version.empty() ? detail::HTTP_VERSION_1_1 : request.version;
 
     // Unknown-length output is chunked for HTTP/1.1 and close-delimited for
     // HTTP/1.0 (NR-6).
     detail::Framing framing = detail::Framing::SIZED;
     if (response.is_chunked_body()) {
-        framing = version == HTTP_VERSION_11 ? detail::Framing::CHUNKED
-                                             : detail::Framing::CLOSE_DELIMITED;
+        framing = version == detail::HTTP_VERSION_1_1
+                      ? detail::Framing::CHUNKED
+                      : detail::Framing::CLOSE_DELIMITED;
     }
     if (framing == detail::Framing::CLOSE_DELIMITED) {
         close_connection = true;
@@ -968,7 +971,7 @@ void HttpService::begin_boundary_response(Conn& conn, std::uint16_t code,
     // The head goes straight into the writer's buffer and the reason phrase is
     // the body, so no HTTPResponse is built on the callback stack (AR-13).
     HeadWriter head{conn.writer.head_buffer()};
-    head.put(HTTP_VERSION_11);
+    head.put(detail::HTTP_VERSION_1_1);
     head.put_char(' ');
     head.put_uint(code);
     head.put_char(' ');

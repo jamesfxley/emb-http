@@ -1,6 +1,9 @@
 // SPDX-License-Identifier: MIT
 #pragma once
 
+/// \file tx_ring.hpp
+/// TxRing, the transmit ring a transport sends from (AR-5).
+
 #include <algorithm>
 #include <array>
 #include <cstddef>
