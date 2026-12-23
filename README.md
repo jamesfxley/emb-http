@@ -14,8 +14,6 @@ describes the bounded copied-body exception.
 The core needs no Pico SDK, no lwIP and no operating-system network API. It
 builds with a host compiler, and with `arm-none-eabi-gcc` for a Cortex-M33.
 
-The code was taken from pico-http at `99710d4`; its earlier history is there.
-
 All public symbols live in `namespace emb_http` with headers under the
 `emb_http/` prefix.
 
@@ -92,7 +90,7 @@ The emb-util dependency is pinned in CMakeLists.txt. The `infra` submodule
 supplies the pinned House build support. Source overrides are explicit;
 sibling checkouts are not discovered.
 
-## Building and tests
+## Building & tests
 
 Initialise the pinned dependencies with `git submodule update --init
 --recursive`. House supplies build helpers, gates and the devcontainer.
@@ -164,8 +162,5 @@ steps.
 
 ## AI-assisted development
 
-This project is developed with AI assistance. People direct design, review and
-acceptance; agents write and refactor code against the engineering standard.
-Changes pass the repository gates before merging.
-
-The terms in [LICENSE](LICENSE) apply, including its disclaimer of warranties.
+This repository is developed with AI assistance; the maintainer owns design,
+review and acceptance.

@@ -1,7 +1,10 @@
 # Future work
 
-Work deliberately not done, one entry per deferral, in the form `EN-03.7`
-defines.
+Each deferral has one entry in the form `EN-03.7` defines.
+
+## FW-1 — Dropped
+
+This repository has no FW-1 entry.
 
 ## FW-2 — Handler execution off the transport's context
 
@@ -40,7 +43,8 @@ at init, because that retires a specified guarantee (AR-1).
 
 ### Affected repositories
 
-emb-http and every transport adapter.
+emb-http and every transport adapter; `pico-http:FW-2` is the partner
+entry.
 
 ## FW-3 — Server-side TLS
 
@@ -72,7 +76,8 @@ written. The resource budgets are replaced rather than extended.
 
 ### Affected repositories
 
-emb-http and every transport adapter.
+emb-http and every transport adapter; `pico-http:FW-3` is the partner
+entry.
 
 ## FW-4 — Built
 
@@ -113,16 +118,16 @@ May be absent (not applicable):
   single definition of free heap that every allocator can report.
 - `transport_connection_capacity` (`/info`): lwIP bounds connections with a
   fixed pool of protocol control blocks. A socket transport may have no such
-  fixed table, and what bounds its connections is unconfirmed. Closing it: a definition of the capacity that means the same
-  on each transport.
+  fixed table, and what bounds its connections is unconfirmed. Closing it: a
+  definition of the capacity that means the same on each transport.
 
 May be not measured (the check records not measured, never a pass):
 
-- Post-init heap growth under a sanitizer (AR-1; t7, t15, t18, t21): a
-  sanitizer replaces the allocator whose figure the adapter reads, so the
+- Post-init heap growth under a sanitiser (AR-1; t7, t15, t18, t21): a
+  sanitiser replaces the allocator whose figure the adapter reads, so the
   adapter has no growth figure to report. Closing it: a
-  growth measure that a sanitized build can report, or a run of the case in a
-  build without the sanitizer.
+  growth measure that a sanitised build can report, or a run of the case in a
+  build without the sanitiser.
 - Lock hold in a build that does not sample it (AR-3; t5): pico-http compiles
   its sampler out of a release build, and such a build reports zero samples.
   Closing it: a sampler that every build keeps, or a rule that the case runs

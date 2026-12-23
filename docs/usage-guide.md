@@ -248,7 +248,7 @@ specification).
    `alloc_failures` is required), lock-hold timing, receive timing, and
    `lock_shared_state()` with `unlock_shared_state()`. A build that cannot
    measure a required figure says so and never reports zero: a build whose
-   allocator cannot report heap growth, such as one under a sanitizer, returns
+   allocator cannot report heap growth, such as one under a sanitiser, returns
    false from `heap_growth_measurable()`, and a build that does not sample
    lock hold, as pico-http does in a release build, reports zero samples. The
    members with defaults may be left out, and the routes then omit the figure:
@@ -353,7 +353,7 @@ other checks decide; a case with no other check, such as t15, records `not
 measured`. An adapter that samples lock hold only in debug builds reports zero
 samples in a release build, and t5 then records the lock hold as not measured
 (AR-3). An adapter whose allocator cannot report heap growth, such as one
-under a sanitizer, returns false from `heap_growth_measurable()`, `/stats`
+under a sanitiser, returns false from `heap_growth_measurable()`, `/stats`
 then reports `post_init_heap_growth_measured` false and leaves out
 `post_init_heap_growth_bytes`, and the heap checks of t7, t15, t18 and t21 are
 recorded as not measured (AR-1). A zero receive-timing sample count fails t1.
@@ -510,3 +510,21 @@ change object layout. The CMake profile option propagates them automatically;
 a custom build must supply them everywhere. `HttpService` compares caller and
 library sizes at construction and aborts on mismatch to prevent memory
 corruption.
+
+## Version constants
+
+The advertised version equals the version that the build system holds, and this
+repository's own suite checks that (EN-06.2). A consumer checks the constants
+against the major version, and below 1.0 the minor version, that it was written
+for. An incompatible build then fails at compile time and not at the first
+changed interface:
+
+<!-- example: version_check -->
+```cpp
+static_assert(emb_http::VERSION_MAJOR == 0 && emb_http::VERSION_MINOR == 1,
+              "written against emb_http 0.1");
+```
+
+The literal is the consumer's statement of what it depends on. The version
+macros of the build system are a compile definition on this repository's targets
+and never reach a consumer.

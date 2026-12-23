@@ -87,8 +87,6 @@ rules. The [House routes](../infra/agents/AGENTS.md) name the guides.
   the profile's sizes with `static_assert`, so the layers cannot drift.
 - `BodyMode::STATIC_VIEW` must not be renamed `STATIC`: embedded platform
   headers define that macro, and a host build would not catch the clash.
-- Changes land as squash commits, with the title and body taken from the pull
-  request.
 - `ParseResult` keeps HTTP status codes as its error values. Zero is
   `INCOMPLETE`, so `is_error()` compares against `FIRST_ERROR_STATUS`.
   The service must send the encoded status. The [error model](architecture.md#errors)
