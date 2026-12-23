@@ -507,8 +507,8 @@ A profile is a struct of compile-time sizes satisfying the `HttpProfile`
 concept (`emb_http/config/profile.hpp`). Point
 `EMB_HTTP_ACTIVE_PROFILE` at your own to retune every static allocation.
 Each knob of the profile and of its limits policy is a
-`static constexpr std::size_t`. Another type is refused, `std::uint32_t`
-included on the host and on the Cortex-M33, so that a negative size cannot pass
+`static constexpr std::size_t`, so that a negative size cannot pass. Any other
+type is refused, including `std::uint32_t` on the host and on the Cortex-M33
 (AR-19):
 
 <!-- example: porting_profile -->
