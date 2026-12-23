@@ -2,10 +2,10 @@
 
 emb-http is a portable C++20 HTTP/1.1 server core: parser, router, response
 writer, timeouts and the transport interface that adapters implement. It needs
-no Pico SDK, lwIP or operating-system network API: it builds and tests on a host
-and cross-builds for a Cortex-M33. It depends on emb-util and uses House through the
-pinned `infra` submodule. This guide covers local commands, layout and
-constraints.
+no Pico SDK, lwIP or operating-system network API: it builds and tests on a
+host and cross-builds for a Cortex-M33. It depends on emb-util and uses House
+through the pinned `infra` submodule. This guide covers local commands, layout
+and constraints.
 
 The [pinned standard](../infra/standard/README.md) owns engineering and C++
 policy.
